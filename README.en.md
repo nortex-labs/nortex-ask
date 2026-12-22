@@ -18,7 +18,7 @@
 <p align="center"><img src="docs/images/hero.png" width="900" alt="Edge wave, an answer with photos, and the home screen in dark theme"></p>
 
 > [!NOTE]
-> The interface is in Russian. You can speak Russian, Romanian, Ukrainian or English.
+> The interface is in English and Russian. You can speak English, Russian, Romanian or Ukrainian.
 
 ## Download
 
@@ -32,7 +32,8 @@ The app checks for new versions and updates itself without losing your settings.
 
 - **Short answers.** One or two sentences first, then details, photos and sources. Always text, never read aloud.
 - **Fresh facts.** Searches the web for news, prices and weather, and converts prices to your currency.
-- **Remembers the conversation.** Ask follow-ups, make an answer shorter or longer, reopen old conversations.
+- **Remembers the conversation.** Ask follow-ups, make an answer shorter or longer, reopen old conversations and keep the good ones in favorites.
+- **Sees your screen.** Circle a problem, an object or some text in any app and ask about that piece. Needs Android 12 or later and Nortex Ask set as the default assistant.
 - **Photos and text.** Ask about a picture or about text you copied or selected.
 - **Phone commands.** Open an app, change the volume or set a timer, without AI.
 - **A backup model** finishes the answer when the first one is overloaded or the connection drops.
@@ -49,7 +50,7 @@ The app guides you through setup. You bring your own free keys:
 | **Exa**, recommended | web search | [dashboard.exa.ai/api-keys](https://dashboard.exa.ai/api-keys) |
 | **Groq**, optional | backup AI | [console.groq.com/keys](https://console.groq.com/keys) |
 
-Then allow the microphone, add the **Спросить** (Ask) tile to the shade and enter your city.
+Then allow the microphone, add the **Ask** tile to the shade and enter your city.
 
 <p align="center"><img src="docs/images/demo.gif" width="260" alt="A question and its answer over the home screen"></p>
 
@@ -65,7 +66,7 @@ Then allow the microphone, add the **Спросить** (Ask) tile to the shade 
 
 ## Privacy
 
-No server, no ads, no analytics. Keys are encrypted on your phone and go only to the service they belong to. Conversations stay on your phone. Full list of what goes where: [PRIVACY.md](PRIVACY.md#privacy-policy).
+No server, no ads, no analytics. Keys are encrypted on your phone and go only to the service they belong to. Conversations stay on your phone. The screen is read only when you circle something. Full list of what goes where: [PRIVACY.md](PRIVACY.md#privacy-policy).
 
 ## Requirements
 

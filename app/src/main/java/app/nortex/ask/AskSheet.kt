@@ -460,7 +460,8 @@ private fun Conversation(vm: AskViewModel, list: LazyListState, onPage: (Screen)
                     Action(tr("Открыть настройки", "Open settings")) {
                         if (to == Help.Phone) runCatching {
                             context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        } else onPage(when (to) { Help.Voice -> Screen.Voice; Help.Call -> Screen.Call; else -> Screen.Keys })
+                        } else if (to == Help.Screen) context.openAssistants()
+                        else onPage(when (to) { Help.Voice -> Screen.Voice; Help.Call -> Screen.Helper; else -> Screen.Keys })
                     }
                 }
             }

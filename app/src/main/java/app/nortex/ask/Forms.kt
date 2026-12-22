@@ -155,7 +155,7 @@ private fun rememberKeyForm(link: String, how: String, read: () -> String, write
 class CityForm(private val app: App) {
     var city by mutableStateOf(app.prefs.city)
     /** Найденная страна или что пошло не так. */
-    var note by mutableStateOf(app.prefs.country.ifEmpty { null })
+    var note by mutableStateOf(app.prefs.countryHere.ifEmpty { null })
         internal set
     var problem by mutableStateOf(false)
         internal set
@@ -165,7 +165,7 @@ class CityForm(private val app: App) {
         val name = city.trim()
         if (name == prefs.city && (name.isEmpty() || prefs.countryCode.isNotEmpty())) {
             problem = false
-            note = prefs.country.ifEmpty { null }
+            note = prefs.countryHere.ifEmpty { null }
             return
         }
         if (name != prefs.city) { prefs.city = name; prefs.country = ""; prefs.countryCode = "" }
@@ -178,7 +178,7 @@ class CityForm(private val app: App) {
             prefs.country = place?.country.orEmpty()
             prefs.countryCode = place?.code.orEmpty()
             problem = place == null
-            note = place?.country ?: tr("Такого города не нашёл. Проверь, как написано.", "Couldn't find this city. Check the spelling.")
+            note = place?.let { prefs.countryHere } ?: tr("Такого города не нашёл. Проверь, как написано.", "Couldn't find this city. Check the spelling.")
         } catch (e: IOException) {
             note = tr("Нет связи. Страну определю позже.", "No connection. I'll find the country later.")
         }
@@ -350,15 +350,18 @@ fun Context.isAssistant(): Boolean =
     if (Build.VERSION.SDK_INT >= 29) getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
     else Settings.Secure.getString(contentResolver, "assistant")?.startsWith("$packageName/") == true
 
+/** Выбор помощника в настройках телефона. Там же переключатель, который отдаёт ему экран: на Android 17 он сначала выключен. */
+fun Context.openAssistants() {
+    runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }
+        .onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) } }
+}
+
 /** Помощник по умолчанию: выбирает человек в настройках телефона, пункт «Цифровой помощник». */
 @Composable
 fun rememberAssistant(): Access {
     val context = LocalContext.current
     val access = remember {
-        Access(context.isAssistant()) {
-            runCatching { context.startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }
-                .onFailure { context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
-        }
+        Access(context.isAssistant()) { context.openAssistants() }
     }
     LifecycleResumeEffect(Unit) {
         access.done = context.isAssistant()

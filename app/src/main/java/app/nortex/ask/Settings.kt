@@ -135,7 +135,7 @@ private val Hearing get() = listOf(
     ),
 )
 private val Lengths get() = listOf(
-    Variant(Length.Short, tr("Коротко", "Summarize"), tr("Только прямой ответ, одно-два предложения", "Just the direct answer, one or two sentences")),
+    Variant(Length.Short, tr("Коротко", "Short"), tr("Только прямой ответ, одно-два предложения", "Just the direct answer, one or two sentences")),
     Variant(Length.Normal, tr("Обычно", "Normal"), tr("Прямой ответ и короткий разбор", "A direct answer and a short explanation")),
     Variant(Length.Long, tr("Подробно", "Detailed"), tr("Развёрнутый разбор, ждать дольше", "A full explanation, takes longer")),
 )
@@ -243,6 +243,7 @@ fun SettingsScreen(go: (Screen) -> Unit) {
 fun SectionScreen(screen: Screen, go: (Screen) -> Unit) = when (screen) {
     Screen.Keys -> KeysPage(go)
     Screen.Call -> CallPage(go)
+    Screen.Helper -> CallPage(go, toHelper = true)
     Screen.Voice -> VoicePage(go)
     Screen.Answer -> AnswerPage(go)
     Screen.View -> ViewPage(go)
@@ -267,7 +268,7 @@ private fun KeysPage(go: (Screen) -> Unit, spare: Boolean = false) {
         val exa = rememberExaForm()
         Block(
             "Exa", if (exa.saved) tr("готов", "ready") else tr("нет ключа", "no key"), exa.saved, tr("Поиск по интернету: новости, цены, свежие факты. ", "Web search: news, prices, fresh facts. ") +
-                tr("Без него ответы идут из памяти нейросети, работают только погода, курсы и фото", "Without it, answers come from the AI's memory and Wikipedia; only weather, exchange rates and photos are live")
+                tr("Без него ответы идут из памяти нейросети, работают только Википедия, погода, курсы и фото", "Without it, answers come from the AI's memory; only Wikipedia, weather, exchange rates and photos work")
         ) {
             KeyEditor(exa, prefs.exaKey, tr("Вставь ключ Exa", "Paste the Exa key"), remember { FocusRequester() })
             if (exa.saved) Spent(prefs.searches)
@@ -331,7 +332,7 @@ private fun Spent(count: Int) {
 }
 
 @Composable
-private fun CallPage(go: (Screen) -> Unit) = Page(tr("Вызов", "Launch"), go) {
+private fun CallPage(go: (Screen) -> Unit, toHelper: Boolean = false) = Page(tr("Вызов", "Launch"), go) {
     val tile = rememberTile()
     AccessBlock(
         tr("Кнопка в шторке", "Quick settings tile"), tile, tr("готова", "ready"), tr("не добавлена", "not added"), tr("Добавить кнопку", "Add tile"),
@@ -345,12 +346,16 @@ private fun CallPage(go: (Screen) -> Unit) = Page(tr("Вызов", "Launch"), go
     )
     WaveBlock()
     val helper = rememberAssistant()
-    AccessBlock(
+    val here = remember { BringIntoViewRequester() }
+    if (toHelper) LaunchedEffect(Unit) { delay(350); here.bringIntoView() }
+    Box(Modifier.bringIntoViewRequester(here)) { AccessBlock(
         tr("Помощник по умолчанию", "Default assistant"), helper, tr("выбран", "chosen"), tr("не выбран", "not chosen"), tr("Выбрать", "Choose"),
         if (helper.done) tr("Проведи из нижнего угла экрана или удержи кнопку питания. Не сработало: найди в настройках телефона «кнопка питания» и выбери запуск помощника", "Swipe from a bottom corner or hold the power button. If that doesn't work, search the phone settings for “power button” and choose the assistant")
         else tr("Тогда Nortex Ask открывается жестом или кнопкой, которой сейчас вызывается Google", "Nortex Ask will open with the gesture or button that now opens Google") + if (AssistantService.possible) tr(", и можно обвести место на экране", ", and you can circle things on the screen") else "", optional = true,
-        hint = tr("Это по желанию. Нажми «Цифровой помощник» и выбери Nortex Ask. «Окей, Google» после этого может не откликаться", "Optional. Tap “Digital assistant app” and pick Nortex Ask. “OK Google” may stop responding after that")
-    )
+        hint = (if (AssistantService.possible) tr("Это по желанию. Нажми «Цифровой помощник», выбери Nortex Ask и включи доступ к экрану. ", "Optional. Tap “Digital assistant app”, pick Nortex Ask and turn on screen access. ")
+            else tr("Это по желанию. Нажми «Цифровой помощник» и выбери Nortex Ask. ", "Optional. Tap “Digital assistant app” and pick Nortex Ask. ")) +
+            tr("«Окей, Google» после этого может не откликаться", "“OK Google” may stop responding after that")
+    ) }
     if (helper.done) LinkButton(tr("Вернуть прежнего помощника", "Switch back to another assistant"), { helper.request() }, Modifier.padding(start = Edge, end = Edge, bottom = 20.dp))
     if (AssistantService.possible && helper.done) Column(Modifier.padding(start = Edge, end = Edge, bottom = 32.dp)) {
         Heading(tr("Обвести на экране", "Circle on screen"))
@@ -435,7 +440,7 @@ private fun AnswerPage(go: (Screen) -> Unit) = Page(tr("Ответ", "Answer"), 
     val opened = remember { mutableStateOf<String?>(null) }
 
     Main(tr("Длина", "Length"), Lengths, prefs.length, { prefs.length = it }) { length, color -> Drawing(lengthSketch(length, 80), color) }
-    Toggle(tr("Фото", "Photo"), WithPhotos, prefs.photos) { prefs.photos = it }
+    Toggle(tr("Фото", "Photos"), WithPhotos, prefs.photos) { prefs.photos = it }
     Setting(
         tr("Поиск в интернете", "Web search"), Searches, prefs.search, opened, { prefs.search = it },
         note = if (prefs.exaKey.isEmpty() && prefs.search != Search.Never) tr("Сейчас не работает: нужен ключ Exa", "Not working now: an Exa key is needed") else null

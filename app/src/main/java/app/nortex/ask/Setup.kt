@@ -153,7 +153,7 @@ fun SetupScreen(go: (Screen) -> Unit) {
                         ), Sign.Circle
                     ) {
                         Text(
-                            tr("Нажми «Цифровой помощник» и выбери Nortex Ask. Уберёшь его, и Google вернётся.", "Tap “Digital assistant app” and pick Nortex Ask. Remove it and Google comes back."),
+                            tr("Нажми «Цифровой помощник», выбери Nortex Ask и проверь, что доступ к экрану включён. Уберёшь Nortex Ask, и Google вернётся.", "Tap “Digital assistant app”, pick Nortex Ask and make sure screen access is on. Remove Nortex Ask and Google comes back."),
                             Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         LinkButton(tr("Пропустить", "Skip"), { leave(5) }, Modifier.padding(top = 12.dp))

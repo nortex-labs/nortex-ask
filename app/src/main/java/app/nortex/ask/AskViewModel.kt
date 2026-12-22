@@ -490,7 +490,7 @@ class AskViewModel(private val app: App) : Speech.Listener {
             scope.launch { s.ready(runCatching { photos.keep(piece.image) }.getOrNull()) }
         }
         if (said != null) ask(said.first(), said.drop(1))
-        else if (failed) { silence(); hint = Hint(tr("Телефон не отдал снимок экрана. Проверь в его настройках, раздел «Помощник», что снимок экрана разрешён. Банки и некоторые приложения снимать себя запрещают.", "The phone didn't share the screen. In its settings, under the assistant, check that using a screenshot is allowed. Banking and some other apps don't let themselves be captured.")) }
+        else if (failed) { silence(); hint = Hint(tr("Телефон не отдал снимок экрана. Включи помощнику доступ к экрану. Если он включён, значит, приложение не даёт себя снимать: так делают банки.", "The phone didn't share the screen. Turn on screen access for the assistant. If it's already on, this app doesn't allow screenshots, as banks often do."), Help.Screen) }
     }
 
     /** Обводить пытаются, а Nortex Ask не помощник: без этого экран не прочитать. */

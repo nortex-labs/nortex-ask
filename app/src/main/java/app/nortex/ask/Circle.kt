@@ -150,15 +150,16 @@ suspend fun PointerInputScope.tapOrCircle(circle: Circle, free: () -> Boolean, i
         return@awaitEachGesture
     }
     val may = free()
-    var last = first.position
+    // Круг кончается там же, где начался, поэтому меряем не концы, а самую дальнюю точку.
+    var far = 0f
     if (may) { circle.start(down.position, ime); circle.to(first.position) }
     val whole = drag(first.id) { c ->
         if (may) { c.historical.forEach { circle.to(it.position) }; circle.to(c.position) }
-        last = c.position
+        far = maxOf(far, (c.position - down.position).getDistance())
         c.consume()
     }
     if (may) circle.end(whole)
-    else if (whole) if ((last - down.position).getDistance() < Circle.LEAST.dp.toPx()) tap() else denied()
+    else if (whole) if (far < Circle.LEAST.dp.toPx()) tap() else denied()
 }
 
 /** Замерший экран и линия, пока палец ведёт её. */

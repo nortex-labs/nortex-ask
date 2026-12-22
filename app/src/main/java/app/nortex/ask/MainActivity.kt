@@ -30,7 +30,9 @@ import kotlin.concurrent.thread
 enum class Screen(val parent: Screen? = null) {
     Home, Setup, History(Home), Settings(Home), Keys(Settings), Call(Settings), Voice(Settings), Answer(Settings), View(Settings), Data(Settings), Update(Settings), Report(Settings),
     /** Те же ключи, но сразу на запасной нейросети. */
-    Spare(Settings);
+    Spare(Settings),
+    /** «Вызов», но сразу на выборе помощника. */
+    Helper(Settings);
 
     val depth: Int get() = parent?.let { it.depth + 1 } ?: 0
 }

@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.core.content.edit
 import java.security.KeyStore
 import java.time.YearMonth
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -63,6 +64,8 @@ class Prefs(context: Context) {
     /** Страна города, её находит геокодер. От неё зависят валюта и поиск. */
     var country by text("country")
     var countryCode by text("country_code")
+    /** Для показа: страна на языке приложения, геокодер мог назвать её на другом. */
+    val countryHere get() = if (countryCode.isEmpty()) country else Locale("", countryCode).getDisplayCountry(Lang.locale).ifEmpty { country }
 
     /** Выбранная вручную валюта. Пусто: по стране города. */
     var currencyChoice by text("currency")
