@@ -71,7 +71,7 @@ fun Mark(done: Boolean, modifier: Modifier = Modifier, onSea: Boolean = false, o
     val fill = if (onSea) sea.on else MaterialTheme.colorScheme.primary
     val tick = if (onSea) sea.body else MaterialTheme.colorScheme.onPrimary
     val ring = if (onSea) sea.deep else sea.ring
-    val label = if (done) "Готово" else if (optional) "По желанию" else "Не сделано"
+    val label = if (done) tr("Готово", "Done") else if (optional) tr("По желанию", "Optional") else tr("Не сделано", "Not done")
     Canvas(modifier.size(20.dp).semantics { contentDescription = label }) {
         val u = size.width / 20f
         if (done) {
@@ -106,7 +106,7 @@ fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier)
 @Composable
 fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) = Box(
     modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center
-) { Icon(painterResource(R.drawable.ic_back), "Назад", tint = MaterialTheme.colorScheme.onBackground) }
+) { Icon(painterResource(R.drawable.ic_back), tr("Назад", "Back"), tint = MaterialTheme.colorScheme.onBackground) }
 
 /** Круг на волне. Пустой ([filled] = false): действие ещё недоступно. Сам не нажимается, нажимается вся строка. */
 @Composable

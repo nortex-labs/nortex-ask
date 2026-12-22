@@ -239,7 +239,7 @@ fun AskSheet(vm: AskViewModel, onMic: () -> Unit, onPaste: () -> Unit, onCircled
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val window = LocalWindowInfo.current
-    LaunchedEffect(vm.session, vm.hasKey) {
+    LaunchedEffect(vm.session, vm.hasKey, vm.typeNow) {
         val type = vm.hasKey && vm.keyboardFirst && vm.turns.isEmpty() && vm.phase == Phase.Idle
         if (!type) return@LaunchedEffect focusManager.clearFocus()
         // Пока закрывается шторка, окно ещё не главное, и клавиатура просьбу пропустит.
@@ -251,7 +251,7 @@ fun AskSheet(vm: AskViewModel, onMic: () -> Unit, onPaste: () -> Unit, onCircled
     NavBarOn(sea = false)
     // Ответ печатается по слогам, поэтому TalkBack узнаёт о нём один раз, в конце.
     val writing = vm.phase == Phase.Thinking || vm.phase == Phase.Answering
-    LaunchedEffect(writing) { if (!writing && vm.turns.lastOrNull()?.run { done && error == null && text.isNotEmpty() } == true) view.say("Ответ готов") }
+    LaunchedEffect(writing) { if (!writing && vm.turns.lastOrNull()?.run { done && error == null && text.isNotEmpty() } == true) view.say(tr("Ответ готов", "Answer ready")) }
     // Страницы открываются своей задачей, а не внутри карточки: иначе новый вызов карточки закрыл бы их.
     val context = LocalContext.current
     val links = remember { object : UriHandler { override fun openUri(uri: String) {
@@ -282,7 +282,7 @@ fun AskSheet(vm: AskViewModel, onMic: () -> Unit, onPaste: () -> Unit, onCircled
                             denied = { if (vm.hasKey && AssistantService.possible) vm.cannotCircle() else aside() }
                         )
                     }
-                    .semantics { contentDescription = "Закрыть карточку"; onClick("Закрыть") { aside(); true } }
+                    .semantics { contentDescription = tr("Закрыть карточку", "Close the card"); onClick(tr("Закрыть", "Close")) { aside(); true } }
             )
             Column(
                 Modifier.align(Alignment.BottomCenter).statusBarsPadding()
@@ -305,7 +305,7 @@ fun AskSheet(vm: AskViewModel, onMic: () -> Unit, onPaste: () -> Unit, onCircled
                         .navigationBarsPadding().imePadding()
                 ) {
                     if (!vm.hasKey && vm.turns.isEmpty()) {
-                        Notice("Чтобы отвечать, мне нужен твой бесплатный ключ Gemini.", "Добавить ключ") { onPage(Screen.Keys) }
+                        Notice(tr("Чтобы отвечать, мне нужен твой бесплатный ключ Gemini.", "To answer, I need your free Gemini key."), tr("Добавить ключ", "Add key")) { onPage(Screen.Keys) }
                     } else {
                         Conversation(vm, list, onPage, onPaste, Modifier.weight(1f, fill = false).heightIn(max = limit)) { q ->
                             // Уже печатают другой вопрос: не затираем.
@@ -314,12 +314,12 @@ fun AskSheet(vm: AskViewModel, onMic: () -> Unit, onPaste: () -> Unit, onCircled
                         }
                         AnimatedVisibility(choosing, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                             Row(Modifier.padding(horizontal = 14.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Chip("Снять", Modifier.weight(1f)) { choosing = false; onCamera(draft.text.isNotBlank()) }
-                                Chip("Из галереи", Modifier.weight(1f)) { choosing = false; onGallery(draft.text.isNotBlank()) }
+                                Chip(tr("Снять", "Take a photo"), Modifier.weight(1f)) { choosing = false; onCamera(draft.text.isNotBlank()) }
+                                Chip(tr("Из галереи", "From gallery"), Modifier.weight(1f)) { choosing = false; onGallery(draft.text.isNotBlank()) }
                             }
                         }
                         if (vm.hasKey) InputBar(vm, draft, focus, onMic) { vm.typing(); choosing = !choosing }
-                        else Action("Чтобы спросить ещё, добавь ключ Gemini") { onPage(Screen.Keys) }
+                        else Action(tr("Чтобы спросить ещё, добавь ключ Gemini", "To ask more, add a Gemini key")) { onPage(Screen.Keys) }
                     }
                 }
             }
@@ -337,7 +337,7 @@ private fun ResumePast(past: Talk, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Продолжить прошлый разговор", style = MaterialTheme.typography.labelLarge, color = colors.primary)
+            Text(tr("Продолжить прошлый разговор", "Continue the last chat"), style = MaterialTheme.typography.labelLarge, color = colors.primary)
             Text(
                 past.topic, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -435,17 +435,17 @@ private fun Conversation(vm: AskViewModel, list: LazyListState, onPage: (Screen)
         vm.quote?.let { q -> item { Quoted(q, vm.clipped, vm::unquote) { vm.ask(it) } } }
         vm.reply?.let { r -> item { ReplyView(r) } }
         if (vm.copied && vm.quote == null && vm.shot == null && vm.turns.isEmpty() && vm.partial.isEmpty())
-            item { Chip("Спросить про скопированное", Modifier.padding(horizontal = Side, vertical = 6.dp), onPaste) }
+            item { Chip(tr("Спросить про скопированное", "Ask about copied text"), Modifier.padding(horizontal = Side, vertical = 6.dp), onPaste) }
         if (listening || vm.turns.isEmpty() && vm.hint == null && vm.reply == null) item {
             val tip = vm.circleTip && vm.partial.isEmpty() && vm.turns.isEmpty() && vm.shot == null && vm.quote == null
             Text(
-                vm.partial.ifEmpty { if (vm.held) "Говори и отпусти" else if (listening) "Говори" else if (vm.shot != null) "Спрашивай про фото" else if (vm.quote != null) "Спрашивай про текст" else "Спрашивай" },
+                vm.partial.ifEmpty { if (vm.held) tr("Говори и отпусти", "Speak, then let go") else if (listening) tr("Говори", "Speak") else if (vm.shot != null) tr("Спрашивай про фото", "Ask about the photo") else if (vm.quote != null) tr("Спрашивай про текст", "Ask about the text") else tr("Спрашивай", "Ask away") },
                 style = MaterialTheme.typography.headlineSmall,
                 color = if (vm.partial.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.fillMaxWidth().heightIn(min = if (tip) 0.dp else 72.dp).padding(horizontal = Side, vertical = 8.dp)
             )
             if (tip) Text(
-                "Или обведи пальцем место на экране", Modifier.padding(start = Side, end = Side, bottom = 14.dp),
+                tr("Или обведи пальцем место на экране", "Or circle something on the screen"), Modifier.padding(start = Side, end = Side, bottom = 14.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium
             )
         }
@@ -457,7 +457,7 @@ private fun Conversation(vm: AskViewModel, list: LazyListState, onPage: (Screen)
                 )
                 val context = LocalContext.current
                 h.help?.let { to ->
-                    Action("Открыть настройки") {
+                    Action(tr("Открыть настройки", "Open settings")) {
                         if (to == Help.Phone) runCatching {
                             context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         } else onPage(when (to) { Help.Voice -> Screen.Voice; Help.Call -> Screen.Call; else -> Screen.Keys })
@@ -503,7 +503,7 @@ private fun TurnView(t: Turn, last: Boolean, vm: AskViewModel, onMorePhotos: () 
     Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
         t.quote?.let { Extract(it, 2, Modifier.padding(start = Side, end = Side, top = 6.dp)) }
         Row(
-            Modifier.fillMaxWidth().clickable(onClickLabel = "Исправить вопрос") { onEdit(t.question) }.padding(horizontal = Side, vertical = 6.dp),
+            Modifier.fillMaxWidth().clickable(onClickLabel = tr("Исправить вопрос", "Edit question")) { onEdit(t.question) }.padding(horizontal = Side, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (t.photo != null) Snapshot(File(t.photo), Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)))
@@ -511,7 +511,7 @@ private fun TurnView(t: Turn, last: Boolean, vm: AskViewModel, onMorePhotos: () 
         }
         if (t.currencies.isNotEmpty()) AskCurrency(t.currencies, vm::chooseCurrency)
         else if (t.text.isEmpty() && !t.done) Text(
-            t.status ?: "Думаю", style = MaterialTheme.typography.headlineSmall, color = muted,
+            t.status ?: tr("Думаю", "Thinking"), style = MaterialTheme.typography.headlineSmall, color = muted,
             modifier = Modifier.padding(horizontal = Side, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }
         )
         SelectionContainer {
@@ -528,20 +528,20 @@ private fun TurnView(t: Turn, last: Boolean, vm: AskViewModel, onMorePhotos: () 
         t.note?.let { Text(it, style = small, color = muted, modifier = Modifier.padding(horizontal = Side, vertical = 8.dp)) }
         t.error?.let { e ->
             Text(e, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = Side).padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite })
-            t.code?.let { Text("Код: $it", style = small, color = muted, modifier = Modifier.clickable(onClickLabel = "Показать шаги") { open = !open }.padding(horizontal = Side, vertical = 6.dp)) }
+            t.code?.let { Text(tr("Код: $it", "Code: $it"), style = small, color = muted, modifier = Modifier.clickable(onClickLabel = tr("Показать шаги", "Show steps")) { open = !open }.padding(horizontal = Side, vertical = 6.dp)) }
             if (last) when (t.fix) {
-                Fix.Settings -> Action("Открыть настройки") { onPage(Screen.Keys) }
-                Fix.Retry -> Action("Повторить", vm::retry)
-                Fix.Spare -> Action("Добавить ключ Groq") { onPage(Screen.Spare) }
-                Fix.Update -> Action("Проверить обновление") { onPage(Screen.Update) }
+                Fix.Settings -> Action(tr("Открыть настройки", "Open settings")) { onPage(Screen.Keys) }
+                Fix.Retry -> Action(tr("Повторить", "Try again"), vm::retry)
+                Fix.Spare -> Action(tr("Добавить ключ Groq", "Add a Groq key")) { onPage(Screen.Spare) }
+                Fix.Update -> Action(tr("Проверить обновление", "Check for updates")) { onPage(Screen.Update) }
                 Fix.Report -> FlowRow {
-                    Action("Повторить", vm::retry)
-                    Action("Сообщить о проблеме") { onPage(Screen.Report) }
+                    Action(tr("Повторить", "Try again"), vm::retry)
+                    Action(tr("Сообщить о проблеме", "Report a problem")) { onPage(Screen.Report) }
                 }
                 Fix.None -> {}
             }
         }
-        if (last && t.done && t.error == null && t.fix == Fix.Retry) Action("Повторить", vm::retry)
+        if (last && t.done && t.error == null && t.fix == Fix.Retry) Action(tr("Повторить", "Try again"), vm::retry)
         if (t.sources.isNotEmpty()) Sources(t.sources.values.sortedBy { it.n })
         if (t.done && t.text.isNotEmpty()) FlowRow(
             Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically
@@ -553,19 +553,21 @@ private fun TurnView(t: Turn, last: Boolean, vm: AskViewModel, onMorePhotos: () 
                 }
             }
             Row(Modifier.padding(end = 4.dp)) {
+                // Отмечается весь разговор, поэтому звезда одна, под последним ответом.
+                if (last) StarIcon(vm.starred) { vm.star(!vm.starred) }
                 CopyIcon { plainAnswer(t.text) }
-                IconAction(R.drawable.ic_share, "Поделиться") { vm.share(t) }
+                IconAction(R.drawable.ic_share, tr("Поделиться", "Share")) { vm.share(t) }
             }
         }
         if (t.done && t.text.isNotEmpty()) t.timing?.let {
             Text(
                 it, style = small, color = muted,
-                modifier = Modifier.padding(horizontal = Side - 6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Показать шаги") { open = !open }.padding(vertical = 8.dp, horizontal = 6.dp)
+                modifier = Modifier.padding(horizontal = Side - 6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = tr("Показать шаги", "Show steps")) { open = !open }.padding(vertical = 8.dp, horizontal = 6.dp)
             )
         }
         if (open && t.steps.isNotEmpty()) Column(Modifier.padding(horizontal = Side, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             t.steps.forEach { Text(it, style = small, color = muted) }
-            CopyButton("Скопировать замер", Modifier.offset(x = (-12).dp)) { (listOfNotNull(t.timing, t.code) + t.steps).joinToString("\n") }
+            CopyButton(tr("Скопировать замер", "Copy timing"), Modifier.offset(x = (-12).dp)) { (listOfNotNull(t.timing, t.code) + t.steps).joinToString("\n") }
         }
     }
 }
@@ -592,21 +594,21 @@ private fun Extract(text: String, lines: Int, modifier: Modifier = Modifier) {
 private fun Quoted(text: String, clipped: Boolean, onRemove: () -> Unit, onAsk: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(start = Side, top = 6.dp, bottom = 6.dp)) {
     Row(verticalAlignment = Alignment.Top) {
         Extract(text, 4, Modifier.weight(1f).padding(top = 10.dp))
-        IconAction(R.drawable.ic_close, "Убрать текст", onRemove)
+        IconAction(R.drawable.ic_close, tr("Убрать текст", "Remove text"), onRemove)
     }
     if (clipped) Text(
-        "Текст длинный, взял первые 8 тысяч знаков", Modifier.padding(top = 8.dp, end = Side),
+        tr("Текст длинный, взял первые 8 тысяч знаков", "The text is long, I took the first 8,000 characters"), Modifier.padding(top = 8.dp, end = Side),
         color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall
     )
     FlowRow(Modifier.padding(top = 12.dp, end = Side), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("Объясни" to "Объясни", "Переведи" to "Переведи", "Коротко" to "Перескажи коротко").forEach { (label, q) -> Chip(label) { onAsk(q) } }
+        listOf(tr("Объясни", "Explain") to tr("Объясни", "Explain"), tr("Переведи", "Translate") to tr("Переведи", "Translate"), tr("Коротко", "Summarize") to tr("Перескажи коротко", "Summarize it briefly")).forEach { (label, q) -> Chip(label) { onAsk(q) } }
     }
 }
 
 /** Фото, про которое спрашивают. Пока оно уменьшается, на его месте ровная плашка. */
 @Composable
 private fun Snapshot(file: File?, modifier: Modifier, whole: Boolean = false) =
-    AsyncImage(file, "Твоё фото", modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh), contentScale = if (whole) ContentScale.Fit else ContentScale.Crop)
+    AsyncImage(file, tr("Твоё фото", "Your photo"), modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh), contentScale = if (whole) ContentScale.Fit else ContentScale.Crop)
 
 /** Фото приложено, вопроса ещё нет: частые вопросы можно задать одним нажатием. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -618,12 +620,12 @@ private fun Attached(shot: Shot, onRemove: () -> Unit, onAsk: (String) -> Unit) 
         Snapshot(shot.file, Modifier.size(104.dp).clip(RoundedCornerShape(16.dp)), whole = shot.piece != null)
         Box(Modifier.align(Alignment.TopEnd).size(48.dp).clickable(remember { MutableInteractionSource() }, null, role = Role.Button, onClick = onRemove), contentAlignment = Alignment.Center) {
             Box(Modifier.size(26.dp).background(Color.Black.copy(alpha = 0.6f), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_close), "Убрать фото", Modifier.size(16.dp), tint = Color.White)
+                Icon(painterResource(R.drawable.ic_close), tr("Убрать фото", "Remove photo"), Modifier.size(16.dp), tint = Color.White)
             }
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("Что это?", "Реши", "Переведи", "Сколько стоит?").forEach { q -> Chip(q) { onAsk(q) } }
+        listOf(tr("Что это?", "What is this?"), tr("Реши", "Solve it"), tr("Переведи", "Translate"), tr("Сколько стоит?", "How much is it?")).forEach { q -> Chip(q) { onAsk(q) } }
     }
 }
 
@@ -653,13 +655,13 @@ private fun AskCurrency(codes: List<String>, onPick: (String?) -> Unit) {
     val colors = MaterialTheme.colorScheme
     var all by remember { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = Side, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("В какой валюте показывать цены?", style = MaterialTheme.typography.headlineSmall)
+        Text(tr("В какой валюте показывать цены?", "Which currency should I show prices in?"), style = MaterialTheme.typography.headlineSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             (if (all) codes + (Money.COMMON - codes.toSet()) else codes).forEach { Chip(Money.name(it).replaceFirstChar(Char::uppercase)) { onPick(it) } }
-            if (!all) Chip("Другая") { all = true }
-            Chip("Как на сайте") { onPick(null) }
+            if (!all) Chip(tr("Другая", "Other")) { all = true }
+            Chip(tr("Как на сайте", "As on the site")) { onPick(null) }
         }
-        Text("Спрошу один раз. Поменять можно в настройках.", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        Text(tr("Спрошу один раз. Поменять можно в настройках.", "I'll ask only once. You can change it in settings."), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
 }
 
@@ -671,7 +673,7 @@ private fun CopyButton(label: String, modifier: Modifier = Modifier, text: () ->
     TextButton({
         scope.launch { clipboard.setClipEntry(ClipData.newPlainText(AskActivity.OWN_CLIP, text()).toClipEntry()) }
         copied = true
-    }, modifier) { Text(if (copied) "Скопировано" else label, style = MaterialTheme.typography.labelMedium) }
+    }, modifier) { Text(if (copied) tr("Скопировано", "Copied") else label, style = MaterialTheme.typography.labelMedium) }
 }
 
 /** Действие значком. Нажимается квадрат 48 на 48. */
@@ -681,12 +683,22 @@ private fun IconAction(@DrawableRes icon: Int, label: String, onClick: () -> Uni
 ) { Icon(painterResource(icon), label, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 
 @Composable
+fun StarIcon(on: Boolean, name: String = "", onClick: () -> Unit) = Box(
+    Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center
+) {
+    Icon(
+        painterResource(if (on) R.drawable.ic_star_on else R.drawable.ic_star), (if (on) tr("Убрать из избранного", "Remove from favorites") else tr("В избранное", "Add to favorites")) + name,
+        Modifier.size(22.dp), tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+@Composable
 private fun CopyIcon(text: () -> String) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) { if (copied) { delay(2_000); copied = false } }
-    IconAction(if (copied) R.drawable.ic_check else R.drawable.ic_copy, if (copied) "Скопировано" else "Скопировать ответ") {
+    IconAction(if (copied) R.drawable.ic_check else R.drawable.ic_copy, if (copied) tr("Скопировано", "Copied") else tr("Скопировать ответ", "Copy answer")) {
         scope.launch { clipboard.setClipEntry(ClipData.newPlainText(AskActivity.OWN_CLIP, text()).toClipEntry()) }
         copied = true
     }
@@ -712,7 +724,7 @@ private fun Pictures(pics: List<Picture>, soon: Boolean, count: Int, onMore: () 
                         key(p.thumb) {
                             Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { open(uri, p.page) }) {
                                 AsyncImage(
-                                    p.thumb, contentDescription = p.title.ifBlank { "Фото" }, contentScale = ContentScale.Crop, onError = { broken = broken + p.thumb },
+                                    p.thumb, contentDescription = p.title.ifBlank { tr("Фото", "Photo") }, contentScale = ContentScale.Crop, onError = { broken = broken + p.thumb },
                                     modifier = Modifier.fillMaxWidth().height(if (pair.size == 1) 200.dp else 132.dp).then(frame)
                                 )
                                 Text(
@@ -728,7 +740,7 @@ private fun Pictures(pics: List<Picture>, soon: Boolean, count: Int, onMore: () 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { repeat(2) { Box(Modifier.weight(1f).height(132.dp).then(frame)) } }
                 Spacer(Modifier.height(48.dp)) // Здесь будет «Ещё фото».
             }
-            if (good.size > count) TextButton(onMore, Modifier.offset(x = (-12).dp)) { Text("Ещё фото", style = MaterialTheme.typography.labelLarge) }
+            if (good.size > count) TextButton(onMore, Modifier.offset(x = (-12).dp)) { Text(tr("Ещё фото", "More photos"), style = MaterialTheme.typography.labelLarge) }
         }
     }
 }
@@ -785,7 +797,7 @@ private fun InputBar(vm: AskViewModel, draft: TextFieldState, focus: FocusReques
             verticalAlignment = Alignment.Bottom
         ) {
           Box(Modifier.weight(1f).padding(start = 18.dp, top = 14.dp, bottom = 14.dp, end = if (camera) 0.dp else 18.dp), contentAlignment = Alignment.CenterStart) {
-            val prompt = if (vm.turns.isNotEmpty()) "Уточнить" else if (vm.phase == Phase.Listening) "Или напиши вопрос" else "Напиши вопрос"
+            val prompt = if (vm.turns.isNotEmpty()) tr("Уточнить", "Follow up") else if (vm.phase == Phase.Listening) tr("Или напиши вопрос", "Or type a question") else tr("Напиши вопрос", "Type a question")
             if (draft.text.isEmpty()) Text(
                 prompt, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.clearAndSetSemantics {}
@@ -800,15 +812,15 @@ private fun InputBar(vm: AskViewModel, draft: TextFieldState, focus: FocusReques
             )
           }
           if (camera) Box(Modifier.size(52.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onPhoto), contentAlignment = Alignment.Center) {
-              Icon(painterResource(R.drawable.ic_camera), "Спросить по фото", tint = colors.onSurfaceVariant)
+              Icon(painterResource(R.drawable.ic_camera), tr("Спросить по фото", "Ask about a photo"), tint = colors.onSurfaceVariant)
           }
         }
         val listening = vm.phase == Phase.Listening
         val (icon, label) = when {
-            typed -> R.drawable.ic_send to "Спросить"
-            busy -> R.drawable.ic_stop to "Остановить"
-            listening -> R.drawable.ic_send to "Готово, искать ответ"
-            else -> R.drawable.ic_mic to "Говорить"
+            typed -> R.drawable.ic_send to tr("Спросить", "Ask")
+            busy -> R.drawable.ic_stop to tr("Остановить", "Stop")
+            listening -> R.drawable.ic_send to tr("Готово, искать ответ", "Done, get the answer")
+            else -> R.drawable.ic_mic to tr("Говорить", "Speak")
         }
         Box(
             Modifier.size(52.dp).clip(CircleShape).background(colors.primary).clickable(role = Role.Button) {

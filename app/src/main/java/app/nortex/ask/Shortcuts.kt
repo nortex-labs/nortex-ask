@@ -18,9 +18,9 @@ object Shortcuts {
         runCatching {
             ShortcutManagerCompat.setDynamicShortcuts(
                 context, listOf(
-                    item("voice", "Спросить голосом", R.drawable.ic_quick_mic, AskActivity.quick(context, AskActivity.VOICE)),
-                    item("photo", "Вопрос по фото", R.drawable.ic_quick_camera, AskActivity.quick(context, AskActivity.PHOTO)),
-                    item("history", "История", R.drawable.ic_quick_history, MainActivity.open(context, Screen.History)),
+                    item("voice", tr("Спросить голосом", "Ask by voice"), R.drawable.ic_quick_mic, AskActivity.quick(context, AskActivity.VOICE)),
+                    item("photo", tr("Вопрос по фото", "Ask about a photo"), R.drawable.ic_quick_camera, AskActivity.quick(context, AskActivity.PHOTO)),
+                    item("history", tr("История", "History"), R.drawable.ic_quick_history, MainActivity.open(context, Screen.History)),
                 )
             )
         }

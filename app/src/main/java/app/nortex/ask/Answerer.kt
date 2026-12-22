@@ -81,7 +81,7 @@ class Answerer(
             previous = result.id ?: previous
             if (result.calls.isEmpty()) return Answer(text, previous)
             // Всё, что модель написала до вызова инструмента, — черновик.
-            show(Draft(status = STATUS[result.calls.first().name] ?: "Собираю данные"))
+            show(Draft(status = STATUS[result.calls.first().name] ?: tr("Собираю данные", "Gathering data")))
             val outputs = coroutineScope {
                 result.calls.mapIndexed { i, c ->
                     async {
@@ -141,7 +141,7 @@ class Answerer(
         }
 
         fun keepOnly(n: Int) = tries.forEachIndexed { i, t ->
-            if (i != n && t.alive) { t.alive = false; t.step.end("не понадобилась"); t.job.cancel() }
+            if (i != n && t.alive) { t.alive = false; t.step.end(tr("не понадобилась", "not needed")); t.job.cancel() }
         }
 
         fun failed(n: Int, e: Exception) {
@@ -168,10 +168,10 @@ class Answerer(
             val next = if (offline && t.model in left) t.model else left.firstOrNull { it != t.model } ?: t.model
             show(
                 when {
-                    shown.isNotEmpty() -> Draft(shown, note = if (offline) "Связь пропала, дописываю" else "Ответ прервался, дописываю")
-                    offline -> Draft(status = "Связь пропала, пробую ещё раз")
+                    shown.isNotEmpty() -> Draft(shown, note = if (offline) tr("Связь пропала, дописываю", "Connection lost, finishing the answer") else tr("Ответ прервался, дописываю", "The answer broke off, finishing it"))
+                    offline -> Draft(status = tr("Связь пропала, пробую ещё раз", "Connection lost, trying again"))
                     over -> Draft(status = null)
-                    else -> Draft(status = "$name занят, пробую ещё раз")
+                    else -> Draft(status = tr("$name занят, пробую ещё раз", "$name is busy, trying again"))
                 }
             )
             hedged = false
@@ -209,7 +209,7 @@ class Answerer(
                     } else {
                         keepOnly(event.n)
                         t.alive = false
-                        t.step.end(event.round.calls.joinToString(prefix = "зовёт ") { STEP[it.name] ?: it.name }.takeIf { event.round.calls.isNotEmpty() }.orEmpty())
+                        t.step.end(event.round.calls.joinToString(prefix = tr("зовёт ", "calls ")) { STEP[it.name] ?: it.name }.takeIf { event.round.calls.isNotEmpty() }.orEmpty())
                         if (event.round.calls.isEmpty()) show(Draft(text))
                         answer = event.round to text
                     }
@@ -230,13 +230,14 @@ class Answerer(
         private val BUSY_PAUSES = longArrayOf(0, 1_000, 2_500)
         private val OFFLINE_PAUSES = longArrayOf(300, 1_200, 3_000)
 
-        val STATUS = mapOf(
-            "web_search" to "Ищу в интернете",
-            "show_images" to "Подбираю картинки",
-            "weather" to "Узнаю погоду",
-            "currency" to "Проверяю курс",
+        val STATUS get() = mapOf(
+            "web_search" to tr("Ищу в интернете", "Searching the web"),
+            "wikipedia" to tr("Смотрю в Википедии", "Checking Wikipedia"),
+            "show_images" to tr("Подбираю картинки", "Finding pictures"),
+            "weather" to tr("Узнаю погоду", "Checking the weather"),
+            "currency" to tr("Проверяю курс", "Checking the rate"),
         )
-        private val STEP = mapOf("web_search" to "поиск", "show_images" to "фото", "weather" to "погода", "currency" to "курс")
+        private val STEP get() = mapOf("web_search" to tr("поиск", "search"), "wikipedia" to tr("википедия", "wikipedia"), "show_images" to tr("фото", "photos"), "weather" to tr("погода", "weather"), "currency" to tr("курс", "rate"))
 
         /** Фото в base64 идёт перед вопросом: так советует документация Gemini. */
         fun userInput(text: String, photo: String? = null): JSONArray {
@@ -269,7 +270,7 @@ private fun shape(length: Length): String = when (length) {
 
 private fun searchRule(search: Search, hasSearch: Boolean): String = when {
     search == Search.Never -> "Поиск по интернету выключен в настройках: отвечай по своим знаниям. Если вопрос про свежие события, предупреди, что поиск выключен и данные могли устареть."
-    !hasSearch -> "Поиска по интернету сейчас нет: если вопрос про свежие события, предупреди, что данные могли устареть."
+    !hasSearch -> "Поиска по интернету сейчас нет: если вопрос про свежие события, предупреди, что данные могли устареть. Факты, в которых не уверен, проверяй через wikipedia."
     search == Search.Always -> "В настройках выбрано всегда искать в интернете. К вопросу уже приложены результаты поиска: опирайся на них, ищи ещё, только если их не хватает. " +
         "Не приложены: сначала обязательно вызови web_search, даже если уверен в ответе, и в запросе назови прямо, о чём речь в разговоре. Для погоды, курса валют и текущего времени поиск не нужен."
     else -> "Свежее, цены, новости и всё, в чём не уверен, проверяй через web_search."
@@ -283,7 +284,7 @@ fun systemPrompt(
 
     Как отвечать:
     ${shape(length)}
-    Отвечай на языке вопроса. Не знаешь или данные расходятся: скажи прямо.
+    Отвечай на языке вопроса.${if (Lang.en) " Если по вопросу язык не понять, отвечай по-английски." else ""} Не знаешь или данные расходятся: скажи прямо.
 
     Инструменты вызывай сразу, ничего не говоря перед этим. ${searchRule(search, hasSearch)}
     Нужно несколько инструментов: вызывай их одновременно.${if (photos) "" else " Фото выключены в настройках: просят показать, коротко скажи об этом и ответь словами."}

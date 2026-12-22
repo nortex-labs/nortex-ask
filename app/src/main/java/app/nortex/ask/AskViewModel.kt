@@ -85,7 +85,9 @@ class AskViewModel(private val app: App) : Speech.Listener {
     var level by mutableFloatStateOf(0f)
         private set
     val hasKey get() = prefs.geminiKey.isNotEmpty()
-    val keyboardFirst get() = prefs.start == Start.Keyboard
+    /** Карточку открыли, чтобы печатать: нажали на слово в виджете. */
+    var typeNow by mutableStateOf(false)
+    val keyboardFirst get() = typeNow || prefs.start == Start.Keyboard
 
     /** Фото, про которое сейчас спросят. */
     var shot by mutableStateOf<Shot?>(null)
@@ -159,6 +161,7 @@ class AskViewModel(private val app: App) : Speech.Listener {
         // Закрыли и сразу открыли снова: скорее всего, промахнулись. Набранный вопрос и фото возвращаем.
         val slip = !held && (screen != null || now - hiddenAt < SLIP_MS)
         if (!slip) { unsent = ""; shot = null }
+        typeNow = false
         session++
         hint = null
         quote = null
@@ -231,6 +234,16 @@ class AskViewModel(private val app: App) : Speech.Listener {
             }
         }
     }
+
+    /** Избранное. Разговор может быть и на карточке, и в памяти, и только на диске. */
+    fun star(id: String, on: Boolean) {
+        (listOfNotNull(talk, past) + running.map { it.talk }).filter { it.id == id }.forEach { it.starred = on }
+        scope.launch(disk) { history.star(id, on) }
+    }
+
+    /** Разговор на карточке уже сохранён, его можно отметить. */
+    val starred get() = talk.starred
+    fun star(on: Boolean) = star(talk.id, on)
 
     private var removedAt = -1_000L
     /** Записи на диск идут по очереди: старая версия разговора не ляжет поверх новой. */
@@ -413,7 +426,7 @@ class AskViewModel(private val app: App) : Speech.Listener {
     }
 
     fun takeCopied(text: String) {
-        if (text.isBlank()) hint = Hint("Скопированного текста нет. Сначала скопируй его, потом нажми эту кнопку") else quote(text)
+        if (text.isBlank()) hint = Hint(tr("Скопированного текста нет. Сначала скопируй его, потом нажми эту кнопку", "No copied text. Copy it first, then tap this button")) else quote(text)
     }
 
     fun unquote() {
@@ -438,7 +451,7 @@ class AskViewModel(private val app: App) : Speech.Listener {
             if (f == null && shot === s) {
                 silence()
                 shot = null
-                hint = Hint("Не получилось открыть это фото. Попробуй другое.")
+                hint = Hint(tr("Не получилось открыть это фото. Попробуй другое.", "Couldn't open this photo. Try another one."))
             }
         }
     }
@@ -477,22 +490,22 @@ class AskViewModel(private val app: App) : Speech.Listener {
             scope.launch { s.ready(runCatching { photos.keep(piece.image) }.getOrNull()) }
         }
         if (said != null) ask(said.first(), said.drop(1))
-        else if (failed) { silence(); hint = Hint("Телефон не отдал снимок экрана. Проверь в его настройках, раздел «Помощник», что снимок экрана разрешён. Банки и некоторые приложения снимать себя запрещают.") }
+        else if (failed) { silence(); hint = Hint(tr("Телефон не отдал снимок экрана. Проверь в его настройках, раздел «Помощник», что снимок экрана разрешён. Банки и некоторые приложения снимать себя запрещают.", "The phone didn't share the screen. In its settings, under the assistant, check that using a screenshot is allowed. Banking and some other apps don't let themselves be captured.")) }
     }
 
     /** Обводить пытаются, а Nortex Ask не помощник: без этого экран не прочитать. */
     fun cannotCircle() {
         hint = Hint(
             // Сразу после обновления и перезагрузки система подключает помощника не мгновенно.
-            if (app.isAssistant()) "Телефон ещё подключает помощника. Обведи ещё раз через пару секунд. Не помогло: выбери Nortex Ask помощником заново."
-            else "Чтобы обвести место на экране, выбери Nortex Ask помощником по умолчанию.", Help.Call
+            if (app.isAssistant()) tr("Телефон ещё подключает помощника. Обведи ещё раз через пару секунд. Не помогло: выбери Nortex Ask помощником заново.", "The phone is still connecting the assistant. Try circling again in a couple of seconds. If that doesn't help, choose Nortex Ask as the assistant again.")
+            else tr("Чтобы обвести место на экране, выбери Nortex Ask помощником по умолчанию.", "To circle things on the screen, make Nortex Ask your default assistant."), Help.Call
         )
     }
 
     /** Подсказка про обводку: пока человек не попробовал. */
     val circleTip get() = AssistantService.ready && !prefs.circled
 
-    fun noCamera() { hint = Hint("На телефоне не нашлась камера. Выбери фото из галереи.") }
+    fun noCamera() { hint = Hint(tr("На телефоне не нашлась камера. Выбери фото из галереи.", "No camera app found. Pick a photo from the gallery.")) }
 
     fun finishListening() = speech.finishNow()
 
@@ -517,7 +530,7 @@ class AskViewModel(private val app: App) : Speech.Listener {
 
     fun micDenied() {
         listening = false
-        hint = Hint("Без микрофона вопрос можно написать. Доступ включается в настройках телефона.", Help.Phone)
+        hint = Hint(tr("Без микрофона вопрос можно написать. Доступ включается в настройках телефона.", "Without the microphone you can still type. Access is in the phone settings."), Help.Phone)
     }
 
     fun retry() {
@@ -576,18 +589,18 @@ class AskViewModel(private val app: App) : Speech.Listener {
             when (r) {
                 null -> question(q, variants, null)
                 is Phone.Result.Done -> {
-                    val louder = Pick("Громче") { perform(q, variants, Command.Volume(Command.Turn.Up)) }
-                    val quieter = Pick("Тише") { perform(q, variants, Command.Volume(Command.Turn.Down)) }
+                    val louder = Pick(tr("Громче", "Louder")) { perform(q, variants, Command.Volume(Command.Turn.Up)) }
+                    val quieter = Pick(tr("Тише", "Quieter")) { perform(q, variants, Command.Volume(Command.Turn.Down)) }
                     done(Reply(q, r.said, listOf(quieter, louder)))
                 }
                 is Phone.Result.Go -> when {
-                    screen?.go(r.intent, stay = r.said != null) != true -> failed("Не получилось открыть «${r.title}»")
+                    screen?.go(r.intent, stay = r.said != null) != true -> failed(tr("Не получилось открыть «${r.title}»", "Couldn't open “${r.title}”"))
                     r.said != null -> done(Reply(q, r.said))
                 }
-                is Phone.Result.Choose -> failed("Какое открыть?", *r.apps.map { a -> Pick(a.label) { act(q) { phone.launch(a) } } }.toTypedArray())
+                is Phone.Result.Choose -> failed(tr("Какое открыть?", "Which one?"), *r.apps.map { a -> Pick(a.label) { act(q) { phone.launch(a) } } }.toTypedArray())
                 is Phone.Result.Missing ->
-                    if (r.store != null) failed("На телефоне нет приложения ${r.title}", Pick("Найти в Google Play") { screen?.go(Intent(Intent.ACTION_VIEW, r.store).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), stay = false) })
-                    else failed("Не нашёл приложение «${r.title}»", Pick("Задать как вопрос") { question(q, variants, null) })
+                    if (r.store != null) failed(tr("На телефоне нет приложения ${r.title}", "${r.title} isn't installed"), Pick(tr("Найти в Google Play", "Find on Google Play")) { screen?.go(Intent(Intent.ACTION_VIEW, r.store).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), stay = false) })
+                    else failed(tr("Не нашёл приложение «${r.title}»", "Couldn't find the app “${r.title}”"), Pick(tr("Задать как вопрос", "Ask it as a question")) { question(q, variants, null) })
             }
         }
     }
@@ -652,7 +665,7 @@ class AskViewModel(private val app: App) : Speech.Listener {
                 throw e
             } catch (e: Exception) {
                 val (text, fix) = explain(e)
-                val cut = if (turn.text.isEmpty()) "" else "Ответ не дописан. "
+                val cut = if (turn.text.isEmpty()) "" else tr("Ответ не дописан. ", "The answer was cut short. ")
                 val code = if (e is Both) "${e.first.short()}, Groq: ${e.second.short()}" else e.short()
                 edit { it.copy(error = cut + text, code = code, fix = fix, status = null, note = null, done = true, steps = trace.lines()) }
             }
@@ -692,7 +705,7 @@ class AskViewModel(private val app: App) : Speech.Listener {
             edit {
                 val nothing = it.text.isEmpty()
                 it.copy(
-                    done = true, status = null, note = if (nothing) "Остановлено" else null, fix = if (nothing) Fix.Retry else Fix.None,
+                    done = true, status = null, note = if (nothing) tr("Остановлено", "Stopped") else null, fix = if (nothing) Fix.Retry else Fix.None,
                     currencies = emptyList(), photosSoon = false
                 )
             }
@@ -719,7 +732,7 @@ class AskViewModel(private val app: App) : Speech.Listener {
             answerId?.let { talk.lastId = it; talk.known = index + 1 }
             if (turn.error != null) app.report.failed(turn.code.orEmpty())
             if (turn.error == null && prefs.showTiming) edit {
-                it.copy(timing = timing(firstMs), steps = listOfNotNull(voice.ifEmpty { null }?.let { v -> "Голос: $v" }) + trace.lines())
+                it.copy(timing = timing(firstMs), steps = listOfNotNull(voice.ifEmpty { null }?.let { v -> tr("Голос: $v", "Voice: $v") }) + trace.lines())
             }
             save(talk, era)
         }
@@ -738,7 +751,7 @@ class AskViewModel(private val app: App) : Speech.Listener {
             lateinit var tools: ToolBox
             tools = ToolBox(
                 http, if (search == Search.Never) "" else prefs.exaKey, talk.book, app.rates, where, prefs.photos,
-                beforeSearch = { sure() }, onSearch = prefs::countSearch
+                wiki = search != Search.Never, beforeSearch = { sure() }, onSearch = prefs::countSearch
             ) { ru, en ->
                 edit { it.copy(photosSoon = true) }
                 photos = scope.launch {
@@ -763,7 +776,7 @@ class AskViewModel(private val app: App) : Speech.Listener {
             if (picture == null && quote == null && wish == null && tools.hasSearch && ToolBox.searchFirst(question, search, first = talk.lastId == null && missed.isEmpty())) {
                 edit { it.copy(status = Answerer.STATUS["web_search"]) }
                 sure()
-                val step = trace.begin("поиск")
+                val step = trace.begin(tr("поиск", "search"))
                 val found = withTimeoutOrNull(SEARCH_MS) { tools.run(ToolCall("", "web_search", JSONObject().put("query", question))) }
                     ?: "${ToolBox.FAILED}: поиск не ответил вовремя. Если без свежих данных никак, вызови web_search ещё раз."
                 step.end(if (found.startsWith(ToolBox.FAILED)) found.lineSequence().first() else "")
@@ -788,7 +801,7 @@ class AskViewModel(private val app: App) : Speech.Listener {
                 throw e
             } catch (e: Exception) {
                 if (prefs.groqKey.isEmpty() || !Groq.rescues(e)) throw e
-                by = "Ответил запасной Groq: ${reason(e)}"
+                by = tr("Ответил запасной Groq: ${reason(e)}", "Answered by backup Groq: ${reason(e)}")
                 spare(e, system, asked, photo ?: talk.photo()?.let { Photos.encode(it) }, tools, show)
             }
             edit { it.copy(text = text, sources = cited(text), status = null, note = by ?: tools.trouble, done = true) }
@@ -797,7 +810,7 @@ class AskViewModel(private val app: App) : Speech.Listener {
         /** Обе модели Gemini не ответили. Groq разговора не знает, поэтому рассказываем ему всё с начала. */
         private suspend fun spare(first: Exception, system: String, asked: String, photo: String?, tools: Tools, show: (Draft) -> Unit): String {
             val kept = turn.text
-            edit { it.copy(status = if (kept.isEmpty()) "Gemini не ответил, спрашиваю Groq" else null, note = if (kept.isEmpty()) null else "Gemini не ответил, спрашиваю Groq") }
+            edit { it.copy(status = if (kept.isEmpty()) tr("Gemini не ответил, спрашиваю Groq", "Gemini didn't answer, asking Groq") else null, note = if (kept.isEmpty()) null else tr("Gemini не ответил, спрашиваю Groq", "Gemini didn't answer, asking Groq")) }
             val spent = if (photo == null) app.groqSpent else app.groqSpent.only(Groq.SEEING)
             return try {
                 Answerer(Groq(http, prefs.groqKey), tools, spent, trace, kept, name = "Groq", show = show).answer(system, talk.history().takeLast((GROQ_ROOM - asked.length).coerceIn(0, GROQ_PAST)) + asked, null, "", photo).text
@@ -813,8 +826,8 @@ class AskViewModel(private val app: App) : Speech.Listener {
                 .distinct().mapNotNull { talk.book.get(it) }.associateBy { it.n }
 
         private fun timing(first: Long): String {
-            fun s(ms: Long) = Trace.sec(ms.coerceAtLeast(0)) + "\u00A0с"
-            return "Начало ${if (first <= 0) "сразу" else s(first)}, всего ${s(trace.since())}"
+            fun s(ms: Long) = Trace.sec(ms.coerceAtLeast(0)) + tr("\u00A0с", "\u00A0s")
+            return tr("Начало ${if (first <= 0) "сразу" else s(first)}, всего ${s(trace.since())}", "First words ${if (first <= 0) "at once" else s(first)}, total ${s(trace.since())}")
         }
     }
 
@@ -832,32 +845,32 @@ class AskViewModel(private val app: App) : Speech.Listener {
 
     /** Почему Gemini промолчал, коротко. */
     private fun reason(e: Exception) = when (e.trouble) {
-        Trouble.Key -> "ключ Gemini не подошёл"
-        Trouble.DayLimit -> "у Gemini кончился дневной лимит"
-        Trouble.MinuteLimit -> "Gemini просит подождать минуту"
-        Trouble.Busy -> "Gemini перегружен"
-        else -> "у Gemini ошибка"
+        Trouble.Key -> tr("ключ Gemini не подошёл", "the Gemini key didn't work")
+        Trouble.DayLimit -> tr("у Gemini кончился дневной лимит", "Gemini's daily limit is used up")
+        Trouble.MinuteLimit -> tr("Gemini просит подождать минуту", "Gemini asks to wait a minute")
+        Trouble.Busy -> tr("Gemini перегружен", "Gemini is overloaded")
+        else -> tr("у Gemini ошибка", "Gemini had an error")
     }
 
     private fun explain(e: Exception): Pair<String, Fix> = if (e is Both) {
         val why = when (e.second.trouble) {
-            Trouble.Key -> "Ключ запасного Groq не подошёл, проверь его в настройках."
-            Trouble.DayLimit -> "У запасного Groq лимит на сегодня тоже закончился."
-            else -> if ((e.second as? ApiError)?.code == "too_large") "Запасному Groq такой длинный текст не по силам." else "Запасной Groq тоже не ответил, попробуй через минуту."
+            Trouble.Key -> tr("Ключ запасного Groq не подошёл, проверь его в настройках.", "The backup Groq key didn't work, check it in settings.")
+            Trouble.DayLimit -> tr("У запасного Groq лимит на сегодня тоже закончился.", "Backup Groq is out of its daily limit too.")
+            else -> if ((e.second as? ApiError)?.code == "too_large") tr("Запасному Groq такой длинный текст не по силам.", "This text is too long for backup Groq.") else tr("Запасной Groq тоже не ответил, попробуй через минуту.", "Backup Groq didn't answer either, try in a minute.")
         }
         val key = e.first.trouble == Trouble.Key || e.second.trouble == Trouble.Key
         "${reason(e.first).replaceFirstChar(Char::uppercase)}. $why" to if (key) Fix.Settings else if (Trouble.Other in listOf(e.first.trouble, e.second.trouble)) Fix.Report else Fix.Retry
-    } else if (e is NoPhoto) "Фото не открылось. Сними его или выбери ещё раз." to Fix.None
+    } else if (e is NoPhoto) tr("Фото не открылось. Сними его или выбери ещё раз.", "The photo didn't open. Take or pick it again.") to Fix.None
     else when (e.trouble) {
-        Trouble.Key -> if ((e as? ApiError)?.code == VERIFY) VERIFY_HELP to Fix.Retry else "Ключ Gemini не подошёл. Проверь его в настройках." to Fix.Settings
-        Trouble.DayLimit -> if (prefs.groqKey.isNotEmpty()) "Дневной лимит Gemini закончился. Он обновится ${quotaReset()}." to Fix.None
-            else "Дневной лимит Gemini закончился. Он обновится ${quotaReset()}. С бесплатным ключом Groq отвечала бы запасная нейросеть." to Fix.Spare
-        Trouble.MinuteLimit -> "Слишком много вопросов за минуту. Подожди минуту и повтори." to Fix.Retry
-        Trouble.Busy -> "Gemini сейчас перегружен, запасная модель тоже. Обычно это проходит за минуту." to Fix.Retry
-        Trouble.Blocked -> "Gemini отказался отвечать на этот вопрос. Попробуй спросить иначе." to Fix.None
-        Trouble.Network -> "Нет связи. Проверь интернет." to Fix.Retry
-        Trouble.Gone -> "Google отключил эту модель. Нужна новая версия Nortex Ask." to Fix.Update
-        Trouble.Other -> "Не получилось ответить. Попробуй ещё раз." to Fix.Report
+        Trouble.Key -> if ((e as? ApiError)?.code == VERIFY) VERIFY_HELP to Fix.Retry else tr("Ключ Gemini не подошёл. Проверь его в настройках.", "The Gemini key didn't work. Check it in settings.") to Fix.Settings
+        Trouble.DayLimit -> if (prefs.groqKey.isNotEmpty()) tr("Дневной лимит Gemini закончился. Он обновится ${quotaReset()}.", "Gemini's daily limit is used up. It resets ${quotaReset()}.") to Fix.None
+            else tr("Дневной лимит Gemini закончился. Он обновится ${quotaReset()}. С бесплатным ключом Groq отвечала бы запасная нейросеть.", "Gemini's daily limit is used up. It resets ${quotaReset()}. With a free Groq key, a backup AI would answer instead.") to Fix.Spare
+        Trouble.MinuteLimit -> tr("Слишком много вопросов за минуту. Подожди минуту и повтори.", "Too many questions in one minute. Wait a minute and try again.") to Fix.Retry
+        Trouble.Busy -> tr("Gemini сейчас перегружен, запасная модель тоже. Обычно это проходит за минуту.", "Gemini is overloaded, and so is the backup model. It usually passes within a minute.") to Fix.Retry
+        Trouble.Blocked -> tr("Gemini отказался отвечать на этот вопрос. Попробуй спросить иначе.", "Gemini declined to answer this. Try asking differently.") to Fix.None
+        Trouble.Network -> tr("Нет связи. Проверь интернет.", "No connection. Check your internet.") to Fix.Retry
+        Trouble.Gone -> tr("Google отключил эту модель. Нужна новая версия Nortex Ask.", "Google has retired this model. You need a newer version of Nortex Ask.") to Fix.Update
+        Trouble.Other -> tr("Не получилось ответить. Попробуй ещё раз.", "Couldn't answer. Try again.") to Fix.Report
     }
 
     /** Дневные лимиты Gemini сбрасываются в полночь по Калифорнии. */
@@ -865,14 +878,14 @@ class AskViewModel(private val app: App) : Speech.Listener {
         val at = ZonedDateTime.now(ZoneId.of("America/Los_Angeles"))
             .toLocalDate().plusDays(1).atStartOfDay(ZoneId.of("America/Los_Angeles")).withZoneSameInstant(ZoneId.systemDefault())
         val today = at.toLocalDate() == ZonedDateTime.now(ZoneId.systemDefault()).toLocalDate()
-        return (if (today) "сегодня в " else "завтра в ") + at.format(DateTimeFormatter.ofPattern("HH:mm"))
+        return (if (today) tr("сегодня в ", "today at ") else tr("завтра в ", "tomorrow at ")) + at.format(DateTimeFormatter.ofPattern("HH:mm"))
     }
 
     override fun onReady() = cues.listening(prefs.feedback)
     override fun onLevel(level: Float) { this.level = level }
 
     /** Телефон перешёл на другой способ слушать, начало фразы могло пропасть. */
-    override fun onAgain() { hint = Hint("Не всё расслышал. Повтори, пожалуйста.") }
+    override fun onAgain() { hint = Hint(tr("Не всё расслышал. Повтори, пожалуйста.", "Didn't catch all of it. Please say it again.")) }
 
     override fun onPartial(text: String) {
         partial = text
@@ -897,7 +910,7 @@ class AskViewModel(private val app: App) : Speech.Listener {
 
     override fun onFail(message: String, help: Help?) {
         silence()
-        if (message != Speech.NOT_HEARD && message != Speech.NO_MIC) app.report.failed("Голос: $message")
+        if (message != Speech.NOT_HEARD && message != Speech.NO_MIC) app.report.failed(tr("Голос: $message", "Voice: $message"))
         hint = Hint(message, help)
     }
 

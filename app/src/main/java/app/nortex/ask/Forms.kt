@@ -88,10 +88,10 @@ class KeyForm(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
-                "Нет связи с сервером. Проверь интернет."
+                tr("Нет связи с сервером. Проверь интернет.", "Can't reach the server. Check your internet.")
             } catch (e: IllegalArgumentException) {
                 // В тексте этой ошибки бывает сам ключ, на экран его не выводим.
-                "В ключе лишние символы. Скопируй его ещё раз."
+                tr("В ключе лишние символы. Скопируй его ещё раз.", "The key has extra characters. Copy it again.")
             } catch (e: Exception) {
                 e.keyProblem()
             } finally {
@@ -113,9 +113,9 @@ private fun Exception.keyProblem(): String {
     val http = (this as? ApiError)?.http ?: 0
     return when {
         (this as? ApiError)?.code == VERIFY -> VERIFY_HELP
-        trouble == Trouble.Key || http == 401 || http == 403 -> "Ключ не подошёл. Проверь, что он скопирован целиком. Новый ключ начинает работать примерно через минуту."
-        http >= 500 -> "Сервис сейчас не отвечает. Попробуй через пару минут."
-        else -> "Не получилось проверить ключ. Попробуй ещё раз."
+        trouble == Trouble.Key || http == 401 || http == 403 -> tr("Ключ не подошёл. Проверь, что он скопирован целиком. Новый ключ начинает работать примерно через минуту.", "The key didn't work. Make sure you copied all of it. A new key starts working in about a minute.")
+        http >= 500 -> tr("Сервис сейчас не отвечает. Попробуй через пару минут.", "The service isn't responding. Try in a couple of minutes.")
+        else -> tr("Не получилось проверить ключ. Попробуй ещё раз.", "Couldn't check the key. Try again.")
     }
 }
 
@@ -123,16 +123,16 @@ private fun Exception.keyProblem(): String {
 fun rememberGeminiForm(): KeyForm {
     val app = LocalContext.current.nortex
     return rememberKeyForm(
-        "https://aistudio.google.com/apikey", "Войди через Google, создай ключ (Create API key), скопируй длинную строку и вставь её сюда.", { app.prefs.geminiKey }, { app.prefs.geminiKey = it; app.spent.clear() }
+        "https://aistudio.google.com/apikey", tr("Войди через Google, создай ключ (Create API key), скопируй длинную строку и вставь её сюда.", "Sign in with Google, tap Create API key, copy the long string and paste it here."), { app.prefs.geminiKey }, { app.prefs.geminiKey = it; app.spent.clear() }
     ) { Gemini(app.http, it).check() }
 }
 
 @Composable
 fun rememberExaForm(): KeyForm {
     val app = LocalContext.current.nortex
-    return rememberKeyForm("https://dashboard.exa.ai/api-keys", "Войди на сайт Exa, хоть через Google, создай ключ, скопируй его и вставь сюда.", { app.prefs.exaKey }, { app.prefs.exaKey = it }) {
+    return rememberKeyForm("https://dashboard.exa.ai/api-keys", tr("Войди на сайт Exa, хоть через Google, создай ключ, скопируй его и вставь сюда.", "Sign in to Exa (Google works), create a key, copy it and paste it here."), { app.prefs.exaKey }, { app.prefs.exaKey = it }) {
         // Отдельной проверки у Exa нет, поэтому делаем один настоящий поиск. Он тоже идёт в счёт.
-        check(ToolBox(app.http, it, SourceBook(), app.rates).webSearch("погода").isNotEmpty())
+        check(ToolBox(app.http, it, SourceBook(), app.rates).webSearch(tr("погода", "weather")).isNotEmpty())
         app.prefs.countSearch()
     }
 }
@@ -140,7 +140,7 @@ fun rememberExaForm(): KeyForm {
 @Composable
 fun rememberGroqForm(): KeyForm {
     val app = LocalContext.current.nortex
-    return rememberKeyForm("https://console.groq.com/keys", "Войди на сайт Groq, хоть через Google, создай ключ (Create API Key), скопируй его и вставь сюда.", { app.prefs.groqKey }, { app.prefs.groqKey = it; app.groqSpent.clear() }) { Groq(app.http, it).check() }
+    return rememberKeyForm("https://console.groq.com/keys", tr("Войди на сайт Groq, хоть через Google, создай ключ (Create API Key), скопируй его и вставь сюда.", "Sign in to Groq (Google works), tap Create API Key, copy the key and paste it here."), { app.prefs.groqKey }, { app.prefs.groqKey = it; app.groqSpent.clear() }) { Groq(app.http, it).check() }
 }
 
 @Composable
@@ -178,9 +178,9 @@ class CityForm(private val app: App) {
             prefs.country = place?.country.orEmpty()
             prefs.countryCode = place?.code.orEmpty()
             problem = place == null
-            note = place?.country ?: "Такого города не нашёл. Проверь, как написано."
+            note = place?.country ?: tr("Такого города не нашёл. Проверь, как написано.", "Couldn't find this city. Check the spelling.")
         } catch (e: IOException) {
-            note = "Нет связи. Страну определю позже."
+            note = tr("Нет связи. Страну определю позже.", "No connection. I'll find the country later.")
         }
     }
 }
@@ -222,7 +222,7 @@ fun rememberMic(): Access {
         val refused = !ok && activity?.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) == false
         silent[0] = if (refused) silent[0] + 1 else 0
         val forever = refused && (SystemClock.elapsedRealtime() - askedAt[0] < 1000 || silent[0] > 1)
-        access.note = if (forever) "Система больше не спрашивает. Включи микрофон в настройках телефона." else null
+        access.note = if (forever) tr("Система больше не спрашивает. Включи микрофон в настройках телефона.", "Android won't ask again. Turn on the microphone in the phone settings.") else null
     }
     access = remember {
         Access(context.micGranted()) {
@@ -268,7 +268,7 @@ fun rememberTile(): Access {
     return access
 }
 
-private const val MANUAL_TILE = "Опусти шторку, нажми карандаш и перетащи «Спросить» к остальным кнопкам."
+private val MANUAL_TILE get() = tr("Опусти шторку, нажми карандаш и перетащи «Спросить» к остальным кнопкам.", "Pull down the quick settings, tap the pencil and drag “Ask” to the other tiles.")
 
 /** Жест «Волна». Включается вместе с разрешением рисовать поверх других приложений. */
 @Composable
@@ -296,14 +296,35 @@ fun rememberWave(): Access {
         access.done = on()
         access.note = when {
             access.done || !asked[0] -> null
-            Build.VERSION.SDK_INT < 35 -> "Найди в списке Nortex Ask и разреши показывать поверх других приложений."
-            else -> "Найди в списке Nortex Ask и разреши показывать поверх других приложений. " +
-                "Если переключатель не нажимается, открой сведения о приложении, меню с тремя точками, «Разрешить ограниченные настройки»."
+            Build.VERSION.SDK_INT < 35 -> tr("Найди в списке Nortex Ask и разреши показывать поверх других приложений.", "Find Nortex Ask in the list and allow it to display over other apps.")
+            else -> tr("Найди в списке Nortex Ask и разреши показывать поверх других приложений. ", "Find Nortex Ask in the list and allow it to display over other apps. ") +
+                tr("Если переключатель не нажимается, открой сведения о приложении, меню с тремя точками, «Разрешить ограниченные настройки».", "If the switch is greyed out, open the app info, tap the three dots and choose “Allow restricted settings”.")
         }
         onPauseOrDispose {}
     }
     // «Выключить» нажимают на этом же экране.
     if (!app.prefs.edge) access.done = false
+    return access
+}
+
+/** Виджет на рабочем столе. */
+@Composable
+fun rememberWidget(): Access {
+    val context = LocalContext.current
+    val access = remember {
+        Access(AskWidget.placed(context)) {
+            AskWidget.offer(context)
+            // Xiaomi без разрешения на ярлыки отказывает молча, поэтому ручной способ показываем сразу.
+            it.note = tr(
+                "Не появился: удержи палец на пустом месте рабочего стола, нажми «Виджеты» и найди Nortex Ask.",
+                "Didn't appear? Hold an empty spot on the home screen, tap “Widgets” and find Nortex Ask."
+            )
+        }
+    }
+    LifecycleResumeEffect(Unit) {
+        access.done = AskWidget.placed(context)
+        onPauseOrDispose {}
+    }
     return access
 }
 

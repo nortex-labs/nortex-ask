@@ -24,6 +24,9 @@ object Endpoints {
     val rates = base("https://open.er-api.com", "rates")
     val photos = base("https://api.openverse.org", "photos")
     val groq = base("https://api.groq.com", "groq")
+    /** У каждого языка свой раздел. [lang] приходит от нейросети, поэтому ничего, кроме букв, в адрес не пускаем. */
+    fun wiki(lang: String): String = base("https://${if (LANG.matches(lang)) lang else "ru"}.wikipedia.org", "wiki")
+    private val LANG = Regex("[a-z]{2,3}")
     val github = base("https://api.github.com", "github")
     /** Только этим адресам уходят ключи. */
     val withKeys = listOf(gemini, exa, groq)
@@ -57,7 +60,7 @@ data class Place(val name: String, val country: String, val code: String, val la
 
 /** Город → страна и координаты. null: такого города нет. */
 suspend fun OkHttpClient.findPlace(name: String): Place? {
-    val (code, body) = text(get(url("${Endpoints.geo}/v1/search", "name" to name, "count" to "1", "language" to "ru")))
+    val (code, body) = text(get(url("${Endpoints.geo}/v1/search", "name" to name, "count" to "1", "language" to tr("ru", "en"))))
     if (code != 200) throw IOException("сервис городов ответил ошибкой $code")
     return try {
         JSONObject(body).optJSONArray("results").objects().firstOrNull()?.let {

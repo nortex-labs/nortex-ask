@@ -185,7 +185,7 @@ class WaveEdge(private val app: App) {
         }
 
         init {
-            contentDescription = "Nortex Ask: спросить голосом"
+            contentDescription = tr("Nortex Ask: спросить голосом", "Nortex Ask: ask by voice")
             isClickable = true
             app.registerComponentCallbacks(this)
             ContextCompat.registerReceiver(app, unlocked, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -303,7 +303,7 @@ class WaveEdge(private val app: App) {
             main.postDelayed({
                 if (app.ask.session == before) {
                     app.ask.release()
-                    tell("Телефон не дал открыть карточку. Зайди в Nortex Ask, «Настройки», «Вызов» и проверь разрешения.")
+                    tell(tr("Телефон не дал открыть карточку. Зайди в Nortex Ask, «Настройки», «Вызов» и проверь разрешения.", "The phone blocked the card. In Nortex Ask, open “Settings”, “Launch” and check the permissions."))
                 }
             }, 2_000)
         }
@@ -445,12 +445,12 @@ class EdgeService : Service() {
 
     private fun show() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Волна у края экрана", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) }
+            NotificationChannel(CHANNEL, tr("Волна у края экрана", "Wave at the screen edge"), NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) }
         )
         val note = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_tile)
-            .setContentTitle("Волна включена")
-            .setContentText("Настроить или выключить: «Настройки», «Вызов»")
+            .setContentTitle(tr("Волна включена", "Wave is on"))
+            .setContentText(tr("Настроить или выключить: «Настройки», «Вызов»", "Adjust or turn off: “Settings”, “Launch”"))
             .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             .build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(NOTE, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(NOTE, note)

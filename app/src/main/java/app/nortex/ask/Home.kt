@@ -102,16 +102,16 @@ fun HomeScreen(go: (Screen) -> Unit) {
 
     val key = prefs.geminiKey.isNotEmpty()
     val tasks = listOf(
-        Task("Ключ Gemini", key, "Нейросеть, которая отвечает. Ключ бесплатный, карта не нужна", true, null, "Добавить", "Добавить ключ Gemini") { go(Screen.Keys) },
+        Task(tr("Ключ Gemini", "Gemini key"), key, tr("Нейросеть, которая отвечает. Ключ бесплатный, карта не нужна", "The AI that answers. The key is free, no card needed"), true, null, tr("Добавить", "Add"), tr("Добавить ключ Gemini", "Add a Gemini key")) { go(Screen.Keys) },
         Task(
-            "Микрофон", mic.done, "Чтобы спрашивать голосом", true, mic.note,
-            if (mic.note == null) "Включить" else "Открыть", if (mic.note == null) "Включить микрофон" else "Открыть настройки телефона", mic::request
+            tr("Микрофон", "Microphone"), mic.done, tr("Чтобы спрашивать голосом", "To ask by voice"), true, mic.note,
+            if (mic.note == null) tr("Включить", "Turn on") else tr("Открыть", "Open"), if (mic.note == null) tr("Включить микрофон", "Turn on the microphone") else tr("Открыть настройки телефона", "Open phone settings"), mic::request
         ),
-        Task("Ключ Exa", prefs.exaKey.isNotEmpty(), "Без него нет новостей и цен", false, null, "Добавить", "Добавить ключ Exa") { go(Screen.Keys) },
+        Task(tr("Ключ Exa", "Exa key"), prefs.exaKey.isNotEmpty(), tr("Без него нет новостей и цен", "No news or prices without it"), false, null, tr("Добавить", "Add"), tr("Добавить ключ Exa", "Add an Exa key")) { go(Screen.Keys) },
         Task(
-            "Кнопка в шторке", tile.done, "Чтобы спрашивать из любого приложения", false, tile.note,
+            tr("Кнопка в шторке", "Quick settings tile"), tile.done, tr("Чтобы спрашивать из любого приложения", "To ask from any app"), false, tile.note,
             // До Android 13 система кнопку не ставит, повторное нажатие ничего бы не дало.
-            "Добавить".takeIf { tile.note == null || Build.VERSION.SDK_INT >= 33 }, "Добавить кнопку в шторку", tile::request
+            tr("Добавить", "Add").takeIf { tile.note == null || Build.VERSION.SDK_INT >= 33 }, tr("Добавить кнопку в шторку", "Add the quick settings tile"), tile::request
         ),
     )
     val left = tasks.filter { !it.done && (it.must || !prefs.quiet) }
@@ -131,7 +131,7 @@ fun HomeScreen(go: (Screen) -> Unit) {
     val sway = rememberSway(left.size)
 
     val press = remember { MutableInteractionSource() }
-    val say = if (key) "Спросить" else "Сначала ключ Gemini"
+    val say = if (key) tr("Спросить", "Ask") else tr("Сначала ключ Gemini", "Gemini key first")
 
     Shore(
         swell, sway,
@@ -143,11 +143,11 @@ fun HomeScreen(go: (Screen) -> Unit) {
             Sky(crestRoom(swell)) {
                 Header { go(Screen.Settings) }
                 app.updates.found?.takeIf { it.version != prefs.updateSkip }?.let { r ->
-                    LinkButton("Вышла версия ${r.version}. Обновить", { go(Screen.Update) }, Modifier.padding(horizontal = Edge))
+                    LinkButton(tr("Вышла версия ${r.version}. Обновить", "Version ${r.version} is out. Update"), { go(Screen.Update) }, Modifier.padding(horizontal = Edge))
                 }
                 if (left.isNotEmpty()) {
                     Text(
-                        if (key) "Спросить уже можно.\nОсталось " + deals(left.size) else "Спросить пока нельзя.\nНужен ключ Gemini",
+                        if (key) tr("Спросить уже можно.\nОсталось ", "You can ask already.\nLeft to do: ") + deals(left.size) else tr("Спросить пока нельзя.\nНужен ключ Gemini", "Can't ask yet.\nA Gemini key is needed"),
                         Modifier.padding(start = Edge, end = Edge, top = 8.dp, bottom = 24.dp), style = MaterialTheme.typography.headlineSmall
                     )
                     Spacer(Modifier.weight(1f))
@@ -155,7 +155,7 @@ fun HomeScreen(go: (Screen) -> Unit) {
                     tasks.forEach { t ->
                         AnimatedVisibility(t in left) { TaskRow(t, window.width / LocalDensity.current.fontScale < 340.dp) }
                     }
-                    if (left.any { !it.must }) LinkButton("Больше не напоминать", { prefs.quiet = true }, Modifier.padding(horizontal = Edge).padding(bottom = 4.dp))
+                    if (left.any { !it.must }) LinkButton(tr("Больше не напоминать", "Don't remind me"), { prefs.quiet = true }, Modifier.padding(horizontal = Edge).padding(bottom = 4.dp))
                     if (!key) Spacer(Modifier.weight(1f))
                 }
             }
@@ -193,14 +193,9 @@ fun HomeScreen(go: (Screen) -> Unit) {
 }
 
 /** «21 разговор» */
-fun talks(n: Int) = "$n " + when {
-    n % 100 in 11..14 -> "разговоров"
-    n % 10 == 1 -> "разговор"
-    n % 10 in 2..4 -> "разговора"
-    else -> "разговоров"
-}
+fun talks(n: Int) = count(n, "разговор", "разговора", "разговоров", "chat", "chats")
 
-private fun deals(n: Int) = listOf("одно дело", "два дела", "три дела", "четыре дела")[n - 1]
+private fun deals(n: Int) = if (Lang.en) "$n" else listOf("одно дело", "два дела", "три дела", "четыре дела")[n - 1]
 
 @Composable
 private fun Header(onSettings: () -> Unit) = Row(
@@ -211,7 +206,7 @@ private fun Header(onSettings: () -> Unit) = Row(
         "Nortex Ask", Modifier.weight(1f).padding(end = 12.dp).semantics { heading() }, maxLines = 1,
         autoSize = TextAutoSize.StepBased(15.sp, 34.sp, 1.sp), style = MaterialTheme.typography.headlineLarge.copy(lineHeight = 1.18.em)
     )
-    LinkButton("Настройки", onSettings)
+    LinkButton(tr("Настройки", "Settings"), onSettings)
 }
 
 /** Досюда вода поднимется, когда всё готово. */
@@ -252,7 +247,7 @@ private fun Word(modifier: Modifier, most: Dp) {
     val size = with(LocalDensity.current) { TextAutoSize.StepBased(24.dp.toSp(), most.toSp(), 0.5.sp) }
     Text(
         // Поля меньше на 4: у букв С и Ь есть свой пустой край.
-        "Спросить", modifier.padding(horizontal = Edge - 4.dp).clearAndSetSemantics {}, color = MaterialTheme.sea.on,
+        tr("Спросить", "Ask"), modifier.padding(horizontal = Edge - 4.dp).clearAndSetSemantics {}, color = MaterialTheme.sea.on,
         maxLines = 1, softWrap = false, autoSize = size,
         style = MaterialTheme.typography.headlineLarge.copy(letterSpacing = (-0.035).em, lineHeight = 1.08.em)
     )
@@ -277,10 +272,10 @@ private fun Recent(question: String?, talks: Int, sway: State<Float>, onHistory:
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(Modifier.weight(1f)) {
-            Text(if (question != null) "Продолжить прошлый разговор" else "История", style = MaterialTheme.typography.labelLarge.full, color = c.primary)
+            Text(if (question != null) tr("Продолжить прошлый разговор", "Continue the last chat") else tr("История", "History"), style = MaterialTheme.typography.labelLarge.full, color = c.primary)
             Text(question ?: talks(talks), style = MaterialTheme.typography.bodyLarge.full, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (question != null && talks > 0) LinkButton("История", onHistory)
+        if (question != null && talks > 0) LinkButton(tr("История", "History"), onHistory)
         else Icon(painterResource(R.drawable.ic_up), null, Modifier.size(24.dp), tint = c.primary)
     }
 }

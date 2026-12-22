@@ -80,10 +80,10 @@ class Phone(private val context: Context) {
         val now = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
         return Result.Done(
             when {
-                now == 0 -> "Звук выключен"
-                now != to -> "Телефон не дал поменять громкость"
-                now == max -> "Громкость на максимуме"
-                else -> "Громкость ${(now * 100f / max).roundToInt()}%"
+                now == 0 -> tr("Звук выключен", "Sound is off")
+                now != to -> tr("Телефон не дал поменять громкость", "The phone didn't let me change the volume")
+                now == max -> tr("Громкость на максимуме", "Volume is at maximum")
+                else -> tr("Громкость ${(now * 100f / max).roundToInt()}%", "Volume ${(now * 100f / max).roundToInt()}%")
             }
         )
     }
@@ -91,7 +91,7 @@ class Phone(private val context: Context) {
     /** Таймер ставят сами часы телефона. Без времени открываем их: они спросят. */
     private fun timer(seconds: Int?): Result {
         val i = Intent(AlarmClock.ACTION_SET_TIMER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (seconds == null) return Result.Go(i, "Часы")
-        return Result.Go(i.putExtra(AlarmClock.EXTRA_LENGTH, seconds).putExtra(AlarmClock.EXTRA_SKIP_UI, true), "Часы", "Таймер на ${spell(seconds)}")
+        if (seconds == null) return Result.Go(i, tr("Часы", "Clock"))
+        return Result.Go(i.putExtra(AlarmClock.EXTRA_LENGTH, seconds).putExtra(AlarmClock.EXTRA_SKIP_UI, true), tr("Часы", "Clock"), tr("Таймер на ${spell(seconds)}", "Timer set for ${spell(seconds)}"))
     }
 }

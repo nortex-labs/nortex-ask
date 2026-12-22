@@ -208,7 +208,7 @@ class Speech(private val context: Context, private val http: OkHttpClient, priva
         protected fun done(variants: List<String>, how: String) {
             cancel()
             if (variants.isEmpty()) listener.onFail(NOT_HEARD, null)
-            else listener.onFinal(variants, how + if (button) ", кнопка" else ", пауза ${seconds(pauseMs(pause, variants[0]))}")
+            else listener.onFinal(variants, how + if (button) tr(", кнопка", ", button") else tr(", пауза ${seconds(pauseMs(pause, variants[0]))}", ", pause ${seconds(pauseMs(pause, variants[0]))}"))
         }
 
         protected val limit get() = if (pause == Pause.Manual) 120_000L else 60_000L
@@ -238,7 +238,7 @@ class Speech(private val context: Context, private val http: OkHttpClient, priva
         private var lastError = SpeechRecognizer.ERROR_CLIENT
 
         override fun begin() {
-            if (routes.isEmpty()) return fail("На телефоне нет распознавания речи. Обнови приложение Google или выбери распознавание Gemini.", Help.Voice)
+            if (routes.isEmpty()) return fail(tr("На телефоне нет распознавания речи. Обнови приложение Google или выбери распознавание Gemini.", "This phone has no speech recognition. Update the Google app or switch to Gemini recognition."), Help.Voice)
             super.begin()
             next()
         }
@@ -327,8 +327,8 @@ class Speech(private val context: Context, private val http: OkHttpClient, priva
         private fun deliver() {
             val route = routes.getOrNull(at.coerceAtMost(routes.lastIndex))
             if (route?.own == true && phrase.count > 0) memory.edit().remove(route.key).apply()
-            val pieces = phrase.count.let { if (it > 1) ", кусков $it" else "" }
-            done(phrase.variants(), (if (route?.own == true) "своя запись" else "запись службы") + ", ${route?.label}$pieces")
+            val pieces = phrase.count.let { if (it > 1) tr(", кусков $it", ", pieces: $it") else "" }
+            done(phrase.variants(), (if (route?.own == true) tr("своя запись", "own recording") else tr("запись службы", "service recording")) + ", ${route?.label}$pieces")
         }
 
         private fun heard(edit: () -> Unit, settled: Boolean = false) {
@@ -497,9 +497,9 @@ class Speech(private val context: Context, private val http: OkHttpClient, priva
 
     private fun explain(error: Int) = when (error) {
         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> NOT_HEARD
-        in NETWORK -> "Распознаванию речи нужен интернет. Проверь связь."
+        in NETWORK -> tr("Распознаванию речи нужен интернет. Проверь связь.", "Speech recognition needs internet. Check your connection.")
         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> NO_MIC
-        else -> "Распознавание речи не запустилось (код $error). Напиши вопрос или попробуй ещё раз."
+        else -> tr("Распознавание речи не запустилось (код $error). Напиши вопрос или попробуй ещё раз.", "Speech recognition didn't start (code $error). Type your question or try again.")
     }
 
     // ---------- Gemini ----------
@@ -578,16 +578,16 @@ class Speech(private val context: Context, private val http: OkHttpClient, priva
             }
         }
 
-        private fun deliver() = done(listOf(text).filter { it.isNotEmpty() }, "своя запись, Gemini, расшифровок ${drafts.coerceAtLeast(1)}")
+        private fun deliver() = done(listOf(text).filter { it.isNotEmpty() }, tr("своя запись, Gemini, расшифровок ${drafts.coerceAtLeast(1)}", "own recording, Gemini, transcripts: ${drafts.coerceAtLeast(1)}"))
 
         private fun explain(e: Exception) = when {
             e is ApiError && e.code == VERIFY -> VERIFY_HELP
-            e is ApiError && e.code == "authentication" -> "Ключ Gemini не подошёл для расшифровки голоса. Проверь его."
+            e is ApiError && e.code == "authentication" -> tr("Ключ Gemini не подошёл для расшифровки голоса. Проверь его.", "The Gemini key didn't work for transcribing speech. Check it.")
             e is ApiError && (e.code == "quota_exceeded" || "limit" in e.code || "exhausted" in e.code || "too_many" in e.code) ->
-                "Закончился лимит расшифровки голоса у Gemini. Выбери распознавание Google или напиши вопрос."
-            e is ApiError -> "Не получилось разобрать голос (код ${e.code}). Повтори или напиши вопрос."
-            e is IOException -> "Нет связи с сервером. Проверь интернет."
-            else -> "Не получилось разобрать голос. Повтори или напиши вопрос."
+                tr("Закончился лимит расшифровки голоса у Gemini. Выбери распознавание Google или напиши вопрос.", "Gemini's speech limit is used up. Switch to Google recognition or type your question.")
+            e is ApiError -> tr("Не получилось разобрать голос (код ${e.code}). Повтори или напиши вопрос.", "Couldn't make out the speech (code ${e.code}). Say it again or type.")
+            e is IOException -> tr("Нет связи с сервером. Проверь интернет.", "Can't reach the server. Check your internet.")
+            else -> tr("Не получилось разобрать голос. Повтори или напиши вопрос.", "Couldn't make out the speech. Say it again or type.")
         }
 
         private fun drop() { job?.cancel(); call?.cancel() }
@@ -604,12 +604,12 @@ class Speech(private val context: Context, private val http: OkHttpClient, priva
         /** ERROR_LANGUAGE_NOT_SUPPORTED, следом идёт ERROR_LANGUAGE_UNAVAILABLE (обе с Android 12). */
         private const val ERROR_LANGUAGE = 12
         private val NETWORK = setOf(SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT)
-        const val NOT_HEARD = "Не расслышал. Нажми на микрофон и повтори или напиши вопрос."
-        const val NO_MIC = "Нет доступа к микрофону. Возможно, он занят звонком. Если нет, разреши его в настройках телефона для Nortex Ask и для приложения Google."
+        val NOT_HEARD get() = tr("Не расслышал. Нажми на микрофон и повтори или напиши вопрос.", "Didn't hear you. Tap the mic and try again, or type your question.")
+        val NO_MIC get() = tr("Нет доступа к микрофону. Возможно, он занят звонком. Если нет, разреши его в настройках телефона для Nortex Ask и для приложения Google.", "No access to the microphone. A call may be using it. If not, allow it in the phone settings for Nortex Ask and for the Google app.")
 
         private fun now() = SystemClock.elapsedRealtime()
 
-        private fun seconds(ms: Long?) = if (ms == null) "вручную" else String.format(Locale("ru"), "%.1f с", ms / 1000f)
+        private fun seconds(ms: Long?) = if (ms == null) tr("вручную", "manual") else String.format(Lang.locale, tr("%.1f с", "%.1f s"), ms / 1000f)
 
         /** Текст из ответа Interactions API без потока. */
         fun transcript(json: String): String {

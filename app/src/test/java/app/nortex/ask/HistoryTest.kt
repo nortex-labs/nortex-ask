@@ -162,7 +162,7 @@ class HistoryTest {
     }
 
     @Test fun `счёт разговоров по-русски`() {
-        assertEquals("1 разговор, 3 разговора, 11 разговоров, 21 разговор, 112 разговоров", listOf(1, 3, 11, 21, 112).joinToString { talks(it) })
+        assertEquals("1 разговор, 3 разговора, 11 разговоров, 21 разговор, 112 разговоров", listOf(1, 3, 11, 21, 112).joinToString { talks(it).replace('\u00A0', ' ') })
     }
 
     @Test fun `последний выпуск на GitHub`() {
@@ -178,5 +178,31 @@ class HistoryTest {
         assertTrue(Release.newer("1.0.1", "1.0"))
         assertFalse(Release.newer("1.0", "1.0.0"))
         assertFalse(Release.newer("0.9", "0.10"))
+    }
+
+    @Test fun `избранное переживает срок хранения и перезапуск`() {
+        val old = h.put(talk("рецепт", at = now - 400 * DAY_MS))
+        h.put(talk("погода", at = now - 400 * DAY_MS))
+        h.star(old.id, true)
+        assertEquals(1, h.wouldGo(now, Keep.Never))
+        val again = History(dir)
+        again.prune(now, Keep.Month)
+        assertEquals(listOf("рецепт"), again.entries().map { it.title })
+        assertTrue(again.entries().single().starred)
+        assertTrue("отметка едет вместе с разговором", again.load(old.id)!!.starred)
+        // Сняли звезду: дальше обычный срок.
+        again.star(old.id, false)
+        again.prune(now, Keep.Year)
+        assertEquals(0, again.count())
+    }
+
+    @Test fun `звезда не трогает сам разговор и чужие файлы`() {
+        val t = h.put(talk("Как выглядит капибара?", "Грызун", quote = "цитата"))
+        h.star(t.id, true)
+        h.star("../../чужой", true)
+        val back = h.load(t.id)!!
+        assertEquals("Грызун", back.turns.single().text)
+        assertEquals("цитата", back.turns.single().quote)
+        assertEquals(1, h.count())
     }
 }

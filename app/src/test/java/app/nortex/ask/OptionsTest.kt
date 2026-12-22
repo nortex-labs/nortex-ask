@@ -74,21 +74,37 @@ class OptionsTest {
 
     private val found = """{"results":[{"title":"Сайт","url":"https://a.md/x","image":"https://a.md/1.jpg","highlights":["текст"]}]}"""
     private var searches = 0
-    private fun box(net: Net, key: String = "test", photos: Boolean = true, where: Where = Where(), before: suspend () -> Unit = {}, onImages: (String, String) -> Unit = { _, _ -> }) =
-        ToolBox(net.http, key, SourceBook(), Rates(net.http), where, photos, before, { searches++ }, onImages)
+    private fun box(net: Net, key: String = "test", photos: Boolean = true, where: Where = Where(), before: suspend () -> Unit = {}, wiki: Boolean = true, onImages: (String, String) -> Unit = { _, _ -> }) =
+        ToolBox(net.http, key, SourceBook(), Rates(net.http), where, photos, before, wiki, { searches++ }, onImages)
     private fun ToolBox.names() = declarations().objects().map { it.getString("name") }
     private fun call(name: String) = ToolCall("1", name, JSONObject().put("query", "капибара").put("query_en", "capybara"))
 
     @Test fun `выключенных инструментов у модели нет`() = runBlocking {
         val net = Net { _, _ -> 200 to found }
-        assertEquals(listOf("web_search", "show_images", "weather", "currency"), box(net).names())
-        assertEquals(listOf("web_search", "weather", "currency"), box(net, photos = false).names())
-        assertEquals(listOf("show_images", "weather", "currency"), box(net, key = "").names())
+        assertEquals(listOf("web_search", "wikipedia", "show_images", "weather", "currency"), box(net).names())
+        assertEquals(listOf("web_search", "wikipedia", "weather", "currency"), box(net, photos = false).names())
+        assertEquals(listOf("wikipedia", "show_images", "weather", "currency"), box(net, key = "").names())
         // Модель может вспомнить инструмент из начала разговора.
-        val off = box(net, key = "", photos = false, onImages = { _, _ -> error("фото выключены") })
+        val off = box(net, key = "", photos = false, wiki = false, onImages = { _, _ -> error("фото выключены") })
         assertTrue("Поиска сейчас нет" in off.run(call("web_search")))
         assertTrue("выключены" in off.run(call("show_images")))
+        assertTrue("выключена" in off.run(call("wikipedia")))
         assertEquals(0, net.asked.size)
+    }
+
+    private val article = """{"query":{"pages":[{"index":2,"title":"Пустая","extract":" ","fullurl":"https://ru.wikipedia.org/wiki/0"},{"index":1,"title":"Капибара","extract":"Капиба\u0301ра — грызун.","fullurl":"https://ru.wikipedia.org/wiki/1"}]}}"""
+
+    @Test fun `Википедия отвечает без ключа и попадает в источники`() = runBlocking {
+        val urls = mutableListOf<String>()
+        val net = Net { url, _ -> urls += url; 200 to article }
+        val text = box(net, key = "").run(ToolCall("1", "wikipedia", JSONObject().put("query", "капибара").put("lang", "ru")))
+        assertTrue(text, "Капибара — грызун." in text && text.startsWith("[1] Капибара — Википедия"))
+        assertFalse("пустые статьи не берём", "Пустая" in text)
+        assertEquals("ru.wikipedia.org", net.asked.single())
+        assertEquals("поиски Exa не тратим", 0, searches)
+        // Язык приходит от нейросети: чужой адрес из него не собрать.
+        box(net).run(ToolCall("2", "wikipedia", JSONObject().put("query", "x").put("lang", "evil.com/?")))
+        assertTrue(net.asked.last(), net.asked.last().endsWith(".wikipedia.org"))
     }
 
     @Test fun `считаем только засчитанные поиски`() = runBlocking {

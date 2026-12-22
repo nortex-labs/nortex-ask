@@ -14,6 +14,7 @@
 //   список     вложенные списки и номера больше десяти
 //   поздно     с капибарой: фото находятся через 5 секунд, когда текст уже читают
 //   пусто      с капибарой: фото не нашлись совсем
+//   вики       модель смотрит в Википедию
 //   забыл      сервер не помнит прошлый разговор, приложение должно прислать его заново
 // С фото отвечает про кружку, помнит его в уточнениях. PHOTO_OUT=папка: складывает присланные фото туда
 //   GTA, погода, капибара, PlayStation, самка — обычные ответы
@@ -131,6 +132,10 @@ http.createServer(async (req, res) => {
     if (/late/.test(q)) await wait(5000);
     return json({ results: /none/.test(q) ? [] : Array.from({ length: 7 }, (_, i) => ({ width: 800, title: `Фото ${i + 1}`, thumbnail: `http://10.0.2.2:8787/img/${i + 1}`, foreign_landing_url: `https://www.example.com/photo/${i + 1}`, creator: `Автор ${i + 1}`, license: ['by-sa', 'cc0', 'by'][i % 3], license_version: '4.0' })) });
   }
+  if (url.pathname.startsWith('/wiki/')) {
+    note({ what: 'Википедия', query: url.searchParams.get('gsrsearch'), agent: req.headers['user-agent'] });
+    return json({ query: { pages: [{ index: 2, title: 'Гималаи', extract: 'Горная система.', fullurl: 'https://ru.wikipedia.org/wiki/2' }, { index: 1, title: 'Джомолунгма', extract: 'Эвере́ст, высочайшая вершина Земли, 8848,86 м.', fullurl: 'https://ru.wikipedia.org/wiki/1' }] } });
+  }
   if (url.pathname.startsWith('/weather/')) {
     const five = v => Array(5).fill(v);
     return json({ current: { temperature_2m: 6, apparent_temperature: 3, weather_code: 61, wind_speed_10m: 4, relative_humidity_2m: 80 },
@@ -228,7 +233,8 @@ http.createServer(async (req, res) => {
     else if (/сколько стоит/i.test(input)) call(send, 0, 'web_search', { query: 'эмалированная кружка с синей волной цена' });
     else await text(send, /перевед/i.test(input) ? TEXT.mugText : sees ? TEXT.mug : TEXT.mugMore);
   }
-  else if (/function_result/.test(input)) await text(send, /call_weather/.test(input) ? TEXT.weather : fit(TEXT.capy, w.length, TEXT.long));
+  else if (/function_result/.test(input)) await text(send, /call_weather/.test(input) ? TEXT.weather : /call_wikipedia/.test(input) ? 'Высота Эвереста 8848,86 метра [1].' : fit(TEXT.capy, w.length, TEXT.long));
+  else if (/вики/i.test(input)) { await wait(300); call(send, 0, 'wikipedia', { query: 'Эверест', lang: 'ru' }); }
   else if (/погод/i.test(input)) { await wait(300); call(send, 0, 'weather', { place: 'Кишинёв' }); }
   // Уточнение при «всегда»: искать должна сама модель.
   else if (w.search === 'всегда' && w.found === 'не искали' && w.tools.includes('web_search')) { await wait(300); call(send, 0, 'web_search', { query: 'Капибара, полный запрос из разговора' }); }

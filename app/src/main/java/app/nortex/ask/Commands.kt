@@ -17,11 +17,14 @@ sealed interface Command {
 
 fun parseCommand(question: String): Command? {
     val said = words(question)
+    // По-английски это целая фраза, предмет называть не нужно.
+    if (said == listOf("mute")) return Command.Volume(Command.Turn.Set, 0)
+    if (said == listOf("unmute")) return Command.Volume(Command.Turn.On)
     if (said.isEmpty() || said.size > 9) return null
     return timer(said) ?: volume(said) ?: opening(said)
 }
 
-private val POLITE = "пожалуйста плиз please слушай эй ну а давай так мне можешь можно ка быстро быстренько будь добр добра ласка".split(' ').toSet()
+private val POLITE = "пожалуйста плиз please can could would you hey слушай эй ну а давай так мне можешь можно ка быстро быстренько будь добр добра ласка".split(' ').toSet()
 
 private fun words(s: String): List<String> {
     // «1:30» — это час тридцать.
@@ -107,12 +110,15 @@ private fun volume(w: List<String>): Command? {
 
 private val START = "поставь поставить запусти запустить включи включить заведи засеки засечь сделай установи установить постав set start pune setează".split(' ').toSet()
 private val TIMER = setOf("таймер", "timer", "cronometru")
-private val SMALL = setOf("на", "for", "de", "pe", "a", "un", "и", "and", "și", "мне", "время")
+private val SMALL = setOf("на", "for", "de", "pe", "a", "an", "of", "un", "и", "and", "și", "мне", "время")
 private val UNITS = listOf(Regex("сек.*|sec.*") to 1, Regex("мин.*|min.*|хвилин.*") to 60, Regex("час.*|годин.*|hours?|or[aăe]") to 3600)
 private val NUMBERS = buildMap {
     "ноль один два три четыре пять шесть семь восемь девять десять одиннадцать двенадцать тринадцать четырнадцать пятнадцать шестнадцать семнадцать восемнадцать девятнадцать"
         .split(' ').forEachIndexed { i, s -> put(s, i.toDouble()) }
     "двадцать тридцать сорок пятьдесят шестьдесят семьдесят восемьдесят девяносто".split(' ').forEachIndexed { i, s -> put(s, 20.0 + 10 * i) }
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(' ').forEachIndexed { i, s -> put(s, i.toDouble()) }
+    "twenty thirty forty fifty sixty seventy eighty ninety".split(' ').forEachIndexed { i, s -> put(s, 20.0 + 10 * i) }
+    put("half", 0.5)
     put("одну", 1.0); put("одна", 1.0); put("две", 2.0); put("пару", 2.0); put("полтора", 1.5); put("полторы", 1.5); put("пол", 0.5); put("четверть", 0.25); put("сто", 100.0)
 }
 
@@ -157,17 +163,11 @@ private fun seconds(w: List<String>): Int? {
 }
 
 /** «1 час 20 минут» */
-fun spell(seconds: Int): String {
-    fun part(n: Int, one: String, few: String, many: String) = if (n == 0) null else "$n\u00A0" + when {
-        n % 100 in 11..14 -> many
-        n % 10 == 1 -> one
-        n % 10 in 2..4 -> few
-        else -> many
-    }
-    return listOfNotNull(
-        part(seconds / 3600, "час", "часа", "часов"), part(seconds / 60 % 60, "минуту", "минуты", "минут"), part(seconds % 60, "секунду", "секунды", "секунд")
-    ).joinToString(" ")
-}
+fun spell(seconds: Int): String = listOfNotNull(
+    (seconds / 3600).takeIf { it > 0 }?.let { count(it, "час", "часа", "часов", "hour", "hours") },
+    (seconds / 60 % 60).takeIf { it > 0 }?.let { count(it, "минуту", "минуты", "минут", "minute", "minutes") },
+    (seconds % 60).takeIf { it > 0 }?.let { count(it, "секунду", "секунды", "секунд", "second", "seconds") },
+).joinToString(" ")
 
 // ---------- Какое приложение ----------
 
@@ -177,7 +177,8 @@ class Installed(val label: String, val pkg: String)
  * Приложение, которое называют не так, как оно подписано. Если его нет, предлагаем установить [store].
  * [open]: системное, его телефон найдёт сам по действию или категории, как бы оно ни называлось.
  */
-class Known(val title: String, val packages: List<String>, names: String, val open: String? = null, val store: String? = packages.firstOrNull()) {
+class Known(private val ru: String, val packages: List<String>, names: String, val open: String? = null, val store: String? = packages.firstOrNull(), private val en: String = ru) {
+    val title get() = tr(ru, en)
     val names = names.split(", ").map(::stem).toSet()
 }
 
@@ -186,7 +187,7 @@ private val KNOWN by lazy { listOf(
     Known("YouTube Music", listOf("com.google.android.apps.youtube.music", "app.revanced.android.apps.youtube.music"), "ютуб мьюзик, ютуб музыка, ютюб мьюзик, ютьюб мьюзик, youtube music"),
     Known("YouTube", listOf("com.google.android.youtube", "app.revanced.android.youtube"), "ютуб, ютюб, ютьюб, ютубчик, youtube, you tube"),
     Known("Telegram", listOf("org.telegram.messenger", "org.telegram.messenger.web", "org.thunderdog.challegram"), "телеграм, телеграмм, телега, тг, telegram"),
-    Known("Яндекс Музыка", listOf("ru.yandex.music"), "яндекс музыка, яндекс мьюзик, яндекс музон, yandex music, yandex музыка"),
+    Known("Яндекс Музыка", listOf("ru.yandex.music"), en = "Yandex Music", names = "яндекс музыка, яндекс мьюзик, яндекс музон, yandex music, yandex музыка"),
     Known("Gemini", listOf("com.google.android.apps.bard"), "gemini, джемини, гемини, джеминай, джимини, гугл джемини, google gemini"),
     Known("ChatGPT", listOf("com.openai.chatgpt"), "chatgpt, chat gpt, чат gpt, чат гпт, чатгпт, gpt, гпт, чат джипити, джипити, чат жпт, чатжпт, жпт"),
     Known("Claude", listOf("com.anthropic.claude"), "claude, клод, клауд, клоуд, клодик"),
@@ -203,16 +204,16 @@ private val KNOWN by lazy { listOf(
             // Сначала то, что ставит производитель телефона, Google Keep последним.
             "com.miui.notes", "com.samsung.android.app.notes", "com.coloros.note", "com.oneplus.note", "com.huawei.notepad", "com.hihonor.notepad",
             "com.transsion.notebook", "com.android.notes", KEEP
-        ), "заметки, заметка, блокнот, записки, записная книжка, notes, notepad", store = KEEP
+        ), "заметки, заметка, блокнот, записки, записная книжка, notes, notepad", store = KEEP, en = "Notes"
     ),
     Known("Google", listOf("com.google.android.googlequicksearchbox"), "гугл, google"),
     Known("Gmail", listOf("com.google.android.gm"), "почта, gmail, гмейл, гмаил, джимейл"),
-    Known("Камера", emptyList(), "камера, фотоаппарат, camera", open = "android.media.action.STILL_IMAGE_CAMERA"),
-    Known("Настройки", emptyList(), "настройки, settings", open = "android.settings.SETTINGS"),
-    Known("Часы", emptyList(), "часы, будильник, будильники, таймер, таймеры, секундомер, clock", open = "android.intent.action.SHOW_ALARMS"),
-    Known("Галерея", emptyList(), "галерея, gallery", open = "android.intent.category.APP_GALLERY"),
-    Known("Калькулятор", emptyList(), "калькулятор, calculator", open = "android.intent.category.APP_CALCULATOR"),
-    Known("Браузер", emptyList(), "браузер, интернет, browser", open = "android.intent.category.APP_BROWSER"),
+    Known("Камера", emptyList(), "камера, фотоаппарат, camera", open = "android.media.action.STILL_IMAGE_CAMERA", en = "Camera"),
+    Known("Настройки", emptyList(), "настройки, settings", open = "android.settings.SETTINGS", en = "Settings"),
+    Known("Часы", emptyList(), "часы, будильник, будильники, таймер, таймеры, секундомер, clock", open = "android.intent.action.SHOW_ALARMS", en = "Clock"),
+    Known("Галерея", emptyList(), "галерея, gallery", open = "android.intent.category.APP_GALLERY", en = "Gallery"),
+    Known("Калькулятор", emptyList(), "калькулятор, calculator", open = "android.intent.category.APP_CALCULATOR", en = "Calculator"),
+    Known("Браузер", emptyList(), "браузер, интернет, browser", open = "android.intent.category.APP_BROWSER", en = "Browser"),
 ) }
 
 /** Своё приложение производителя в магазине не лежит, поэтому вместо него предлагаем заметки Google. */

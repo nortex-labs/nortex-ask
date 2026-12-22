@@ -28,13 +28,13 @@ class Report(private val app: App) {
 
     fun text(): String = listOfNotNull(
         "Nortex Ask ${BuildConfig.VERSION_NAME}",
-        "Телефон: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
-        "Ключи: " + listOfNotNull("Gemini".takeIf { prefs.geminiKey.isNotEmpty() }, "Exa".takeIf { prefs.exaKey.isNotEmpty() }, "Groq".takeIf { prefs.groqKey.isNotEmpty() })
-            .joinToString().ifEmpty { "нет" },
-        "Голос: ${if (prefs.ears == Ears.Auto) "Google" else "Gemini"}, ${prefs.speechLang}",
-        "Волна: ${if (prefs.edge) "включена" else "выключена"}",
-        "Ошибки: " + if (prefs.failures.isEmpty()) "не было" else "\n${prefs.failures}",
-        prefs.crash.ifEmpty { null }?.let { "Сбой: $it" },
+        tr("Телефон: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}", "Phone: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}"),
+        tr("Ключи: ", "Keys: ") + listOfNotNull("Gemini".takeIf { prefs.geminiKey.isNotEmpty() }, "Exa".takeIf { prefs.exaKey.isNotEmpty() }, "Groq".takeIf { prefs.groqKey.isNotEmpty() })
+            .joinToString().ifEmpty { tr("нет", "none") },
+        tr("Голос: ${if (prefs.ears == Ears.Auto) "Google" else "Gemini"}, ${prefs.speechLang}", "Voice: ${if (prefs.ears == Ears.Auto) "Google" else "Gemini"}, ${prefs.speechLang}"),
+        tr("Волна: ${if (prefs.edge) "включена" else "выключена"}", "Wave: ${if (prefs.edge) "on" else "off"}"),
+        tr("Ошибки: ", "Errors: ") + if (prefs.failures.isEmpty()) tr("не было", "none") else "\n${prefs.failures}",
+        prefs.crash.ifEmpty { null }?.let { tr("Сбой: $it", "Crash: $it") },
     ).joinToString("\n")
 
     /** В мессенджер или на почту: куда отправить, выбирает человек. */
@@ -49,7 +49,7 @@ class Report(private val app: App) {
     private fun now() = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd.MM HH:mm"))
 
     companion object {
-        private const val STORY = "Что случилось:\n\n\n"
+        private val STORY get() = tr("Что случилось:\n\n\n", "What happened:\n\n\n")
 
         /** Адреса в сети и всё, что похоже на ключ: в текстах ошибок они бывают, а сообщение могут увидеть все. */
         private val PRIVATE = Regex("""\b\d{1,3}(\.\d{1,3}){3}\b|(?<![\w:])(?:[0-9a-fA-F]{0,4}:){2,}[0-9a-fA-F:.%]*|(?=[\w-]*\d)[A-Za-z0-9_-]{24,}""")

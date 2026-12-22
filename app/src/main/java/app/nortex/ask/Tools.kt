@@ -31,7 +31,7 @@ data class Picture(val thumb: String, val page: String, val title: String, val c
             if (name == "pdm" && creator.isNotEmpty()) return creator
             val license = when (name) {
                 "" -> ""
-                "pdm" -> "общественное достояние"
+                "pdm" -> tr("общественное достояние", "public domain")
                 "cc0" -> "CC0"
                 else -> "CC ${name.uppercase()} ${j.text("license_version")}".trim()
             }
@@ -67,6 +67,8 @@ class ToolBox(
     private val photos: Boolean = true,
     /** Ждём здесь перед запросом к Exa: пока человек не договорил, поиски можно не тратить. */
     private val beforeSearch: suspend () -> Unit = {},
+    /** Энциклопедия ключа не просит. Выключена вместе с поиском, когда человек выбрал «Никогда». */
+    private val wiki: Boolean = true,
     /** Exa ответила, значит, засчитала поиск. */
     private val onSearch: () -> Unit = {},
     /** Фото ищутся отдельно, чтобы текст ответа их не ждал. */
@@ -82,6 +84,15 @@ class ToolBox(
                 "web_search",
                 "Поиск по интернету. Нужен для новостей, цен, дат выхода, результатов матчей, недавних событий и любых фактов, в которых ты не уверен.",
                 "query" to "Полный самодостаточный запрос, без местоимений"
+            )
+        )
+        if (wiki) put(
+            fn(
+                "wikipedia",
+                "Статьи Википедии: люди, места, история, наука, техника, книги, фильмы. Для точных дат, чисел и определений, когда " +
+                    (if (hasSearch) "поиска мало или он не ответил. Для новостей и цен не годится." else "не уверен в факте. Для новостей и цен не годится."),
+                "query" to "О чём статья, коротко, на языке раздела",
+                "lang" to "Раздел: ru, en, ro, uk. Обычно язык вопроса, а если тема зарубежная и узкая, то en"
             )
         )
         if (photos) put(
@@ -108,6 +119,7 @@ class ToolBox(
         when (call.name) {
             // Модель помнит инструменты из начала разговора, а настройку могли поменять посередине.
             "web_search" -> if (hasSearch) webSearch(arg("query")) else "Поиска сейчас нет. Ответь по своим знаниям и предупреди, что данные могли устареть."
+            "wikipedia" -> if (wiki) wikipedia(arg("query"), arg("lang").lowercase()) else "Википедия выключена в настройках. Ответь по своим знаниям."
             "show_images" -> if (!photos) "Фото выключены в настройках." else {
                 onImages(arg("query"), arg("query_en"))
                 "Фото появятся рядом с ответом сами. Отвечай, не дожидаясь их и не описывая, что на них."
@@ -166,6 +178,24 @@ class ToolBox(
         }
         if (!converted) text
         else "$text\n\n[${rateSource().n}] Пересчёт после знака ≈ сделан по среднему курсу на сегодня."
+    }
+
+    /** Начала трёх подходящих статей. */
+    private suspend fun wikipedia(query: String, lang: String): String {
+        val url = url(
+            "${Endpoints.wiki(lang)}/w/api.php", "action" to "query", "generator" to "search", "gsrsearch" to query, "gsrlimit" to "3",
+            "prop" to "extracts|info", "exintro" to "1", "explaintext" to "1", "exchars" to "1200", "exlimit" to "3", "inprop" to "url",
+            "redirects" to "1", "format" to "json", "formatversion" to "2",
+        )
+        // Правила Википедии: программа называет себя и адрес, где найти автора.
+        val answer = fetch(Request.Builder().url(url).header("User-Agent", "NortexAsk/${BuildConfig.VERSION_NAME} (https://github.com/${Updates.REPO})").build())
+        val pages = (JSONObject(answer).optJSONObject("query")?.optJSONArray("pages")).objects().sortedBy { it.optInt("index") }.filter { it.text("extract").isNotBlank() }
+        if (pages.isEmpty()) return "В Википедии ничего не нашлось."
+        return pages.joinToString("\n\n") { p ->
+            val s = book.add("${p.text("title")} — ${tr("Википедия", "Wikipedia")}", p.optString("fullurl"))
+            // Знаки ударения мешают и читать, и искать.
+            "[${s.n}] ${s.title}\n${p.text("extract").replace("\u0301", "")}"
+        }
     }
 
     private fun rateSource() = book.add("Exchange Rate API", "https://www.exchangerate-api.com")
@@ -231,8 +261,8 @@ class ToolBox(
         val (code, text) = http.text(req)
         if (code !in 200..299) {
             if (req.url.toString().startsWith(Endpoints.exa)) when (code) {
-                401, 403 -> trouble = "Поиск не сработал: ключ Exa не подошёл"
-                402 -> trouble = "Поиск не сработал: закончился месячный лимит Exa"
+                401, 403 -> trouble = tr("Поиск не сработал: ключ Exa не подошёл", "Search failed: the Exa key didn't work")
+                402 -> trouble = tr("Поиск не сработал: закончился месячный лимит Exa", "Search failed: the monthly Exa limit is used up")
             }
             throw ApiError("http_$code", explain(req, code), code)
         }
@@ -252,11 +282,12 @@ class ToolBox(
         // \b не годится: на части версий Java он не видит границ русских слов.
         private val FRESH = Regex(
             "сегодня|сейчас|новост|последн|свеж|вчера|завтра|актуальн|" +
+                "(?<!\\p{L})(today|tonight|now|news|latest|newest|recent|recently|yesterday|tomorrow|currently|current|release date|who won|score)(?!\\p{L})|when (does|will|did|is) .*(come out|release|launch)|" +
                 "когда (выйдет|выходит)|вышл?[аио]?(?!\\p{L})|вышел|релиз|кто (выиграл|победил)|сч[её]т матча|20(2[5-9]|3\\d)",
             RegexOption.IGNORE_CASE
         )
         private val OWN_TOOL = Regex(
-            "погод|температур|дожд|курс|который час|сколько (сейчас )?врем(я|ени)( сейчас)?( в [\\p{L}-]+)?[\\s?.!]*$|" +
+            "погод|температур|дожд|курс|weather|temperature|(?<!\\p{L})rain|exchange rate|what time|what day|what date|который час|сколько (сейчас )?врем(я|ени)( сейчас)?( в [\\p{L}-]+)?[\\s?.!]*$|" +
                 "какое (сегодня )?число|какая сегодня дата|какой (сегодня|сейчас) (день|месяц|год)|день недели",
             RegexOption.IGNORE_CASE
         )

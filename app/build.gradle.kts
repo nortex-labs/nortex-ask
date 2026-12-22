@@ -23,8 +23,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Для проверки обновления: gradlew assembleDebug -PtestCode=900
-        versionCode = (findProperty("testCode") as String?)?.toInt() ?: 11
-        versionName = "1.0.0"
+        versionCode = (findProperty("testCode") as String?)?.toInt() ?: 12
+        versionName = "1.1.0"
         buildConfigField("String", "MOCK_BASE", "\"\"")
     }
 
@@ -67,7 +67,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    androidResources { localeFilters += listOf("ru") }
+    androidResources { localeFilters += listOf("en", "ru") }
     packaging { resources.excludes += setOf("META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin") }
 }
 

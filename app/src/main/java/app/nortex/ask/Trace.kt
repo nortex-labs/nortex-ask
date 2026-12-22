@@ -31,15 +31,15 @@ class Trace(private val clock: () -> Long) {
 
     /** Когда появились первые слова ответа. Поиск и повторы не в счёт. */
     @Synchronized
-    fun lines(): List<String> = listOfNotNull("Минус: сделано заранее, во время паузы".takeIf { steps.any { it.from < zero } }) + steps.map { s ->
+    fun lines(): List<String> = listOfNotNull(tr("Минус: сделано заранее, во время паузы", "Minus: done in advance, during the pause").takeIf { steps.any { it.from < zero } }) + steps.map { s ->
         buildString {
             append(sec(s.from - zero)).append(" … ").append(s.to?.let { sec(it - zero) } ?: "…").append("  ").append(s.name)
-            s.first?.let { append(", первые слова ").append(sec(it - zero)) }
+            s.first?.let { append(tr(", первые слова ", ", first words ")).append(sec(it - zero)) }
             if (s.note.isNotEmpty()) append(": ").append(s.note)
         }
     }
 
     companion object {
-        fun sec(ms: Long): String = String.format(Locale("ru"), "%.1f", ms / 1000f).let { if (it == "-0,0") "0,0" else it }.replace('-', '−')
+        fun sec(ms: Long): String = String.format(Lang.locale, "%.1f", ms / 1000f).let { if (it == "-0,0" || it == "-0.0") it.drop(1) else it }.replace('-', '−')
     }
 }

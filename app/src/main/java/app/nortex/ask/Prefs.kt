@@ -69,7 +69,11 @@ class Prefs(context: Context) {
     var currencyAsked by flag("currency_asked", false)
     val currency get() = currencyChoice.ifEmpty { Money.ofCountry(countryCode).orEmpty() }
 
-    var speechLang by text("lang", "ru-RU")
+    /** Пока человек не выбрал сам, слушаем на языке приложения. */
+    private var chosenLang by text("lang")
+    var speechLang: String
+        get() = chosenLang.ifEmpty { tr("ru-RU", "en-US") }
+        set(v) { chosenLang = v }
     var pause by choice("pause", Pause.Smart)
     var ears by choice("ears", Ears.Auto)
     var feedback by choice("feedback", Feedback.SoundAndVibration)
@@ -111,6 +115,7 @@ class Prefs(context: Context) {
     /** Приложение вот-вот закроется, поэтому ждём, пока запишется. */
     fun crashed(text: String) = sp.edit(commit = true) { putString("crash", text) }
 
+    var tongue by choice("tongue", Tongue.System)
     var look by choice("look", Look.System)
     var textSize by choice("text_size", TextSize.Normal)
 
@@ -119,7 +124,7 @@ class Prefs(context: Context) {
     /** Человек попросил не напоминать про необязательное: ключ Exa и кнопку в шторке. */
     var quiet by flag("quiet", false)
 
-    /** Шаг первого запуска: 0 не начинали, 1..5 идёт, [SETUP_DONE] пройден. */
+    /** Шаг первого запуска: 0 не начинали, 1..6 идёт, [SETUP_DONE] пройден. */
     var setupStep: Int
         get() = read { getInt("setup_step", 0) }
         set(v) = write { putInt("setup_step", v) }
@@ -136,11 +141,21 @@ class Prefs(context: Context) {
         write { putString("searches_month", YearMonth.now().toString()).putInt("searches", n) }
     }
 
+    /**
+     * Первый запуск 1.1. Шагов первого запуска стало больше, поэтому «пройден» теперь другое число.
+     * Кто пользовался приложением раньше, видел его русским: таким оно и останется, на каком бы языке ни был телефон.
+     */
+    fun migrate() {
+        if (sp.contains("tongue")) return
+        if (setupStep == 6) setupStep = SETUP_DONE
+        tongue = if (needsSetup) Tongue.System else Tongue.Russian
+    }
+
     /** Стирает ключи и все настройки. Кнопка из шторки никуда не делась, это помним. */
     fun clear() {
         val tile = tileAdded
         secrets.clear()
-        write { clear().putBoolean("tile_added", tile) }
+        write { clear().putBoolean("tile_added", tile).putString("tongue", Tongue.System.name) }
     }
 
     private fun text(key: String, default: String = "") = object : ReadWriteProperty<Any, String> {
@@ -197,7 +212,7 @@ class Prefs(context: Context) {
     }
 
     companion object {
-        const val SETUP_DONE = 6
+        const val SETUP_DONE = 100
         private const val ALIAS = "nortex_ask_keys"
         private const val AES = "AES/GCM/NoPadding"
         private const val IV = 12

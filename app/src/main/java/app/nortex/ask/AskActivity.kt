@@ -93,6 +93,7 @@ class AskActivity : ComponentActivity(), Card {
             // Быстрые действия на значке приложения.
             intent.getStringExtra(QUICK) == VOICE -> mic()
             intent.getStringExtra(QUICK) == PHOTO -> camera()
+            intent.getStringExtra(QUICK) == TYPE -> vm.typeNow = true
             intent.hasExtra(TALK) -> vm.openTalk(intent.getStringExtra(TALK).orEmpty())
             // Устарел, пока человек смотрел на главный экран: открываемся как обычно.
             intent.getBooleanExtra("resume", false) && vm.past != null -> vm.resumePast()
@@ -169,6 +170,8 @@ class AskActivity : ComponentActivity(), Card {
         private const val QUICK = "quick"
         const val VOICE = "voice"
         const val PHOTO = "photo"
+        /** Сразу с клавиатурой. */
+        const val TYPE = "type"
 
         /**
          * Карточка поверх того, что на экране. Без второго флага приложение под ней решит, что человек ушёл:

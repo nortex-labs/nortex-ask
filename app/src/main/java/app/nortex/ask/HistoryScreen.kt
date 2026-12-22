@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -41,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
@@ -77,14 +80,19 @@ fun HistoryScreen(go: (Screen) -> Unit) {
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
+    var onlyStars by rememberSaveable { mutableStateOf(false) }
+    /** Есть ли хоть один отмеченный: без них и переключатель ни к чему. */
+    var stars by remember { mutableStateOf(false) }
     /** null: ещё читаем. */
     var found by remember { mutableStateOf<List<History.Entry>?>(null) }
     var total by remember { mutableStateOf(app.history.count()) }
-    LaunchedEffect(query, app.history.version.intValue) {
+    LaunchedEffect(query, onlyStars, app.history.version.intValue) {
         if (found != null && query.isNotEmpty()) delay(150)
-        val (f, n) = withContext(Dispatchers.IO) { app.history.find(query) to app.history.entries().size }
-        found = f
-        total = n
+        val (f, all) = withContext(Dispatchers.IO) { app.history.find(query) to app.history.entries() }
+        total = all.size
+        stars = all.any { it.starred }
+        if (!stars) onlyStars = false
+        found = if (onlyStars) f.filter { it.starred } else f
     }
     // С TalkBack до кнопки «Вернуть» добираются дольше.
     val undo = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(UNDO_MS, containsText = true, containsControls = true) ?: UNDO_MS
@@ -97,14 +105,14 @@ fun HistoryScreen(go: (Screen) -> Unit) {
         bottomBar = { if (!typing) AskBar { go(Screen.Keys) } }
     ) { room ->
         val bottom = (room.calculateBottomPadding() - crestRoom(Swell)).coerceAtLeast(0.dp)
-        Box(Modifier.fillMaxSize().semantics { paneTitle = "История" }.then(sides).statusBarsPadding().imePadding().padding(bottom = bottom), Alignment.TopCenter) {
+        Box(Modifier.fillMaxSize().semantics { paneTitle = tr("История", "History") }.then(sides).statusBarsPadding().imePadding().padding(bottom = bottom), Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
                 // Низкий экран: место нужнее списку, чем заголовку.
                 val low = LocalWindowInfo.current.containerDpSize.height < 600.dp
                 val title: @Composable (Modifier) -> Unit = { m ->
                     Ends(
-                        { Text("История", Modifier.semantics { heading() }, maxLines = 1, softWrap = false, autoSize = TitleSize, style = MaterialTheme.typography.headlineLarge.full) },
-                        { if (total > 0) Note(talks(if (query.isBlank()) total else found?.size ?: 0)) }, m.padding(end = Edge)
+                        { Text(tr("История", "History"), Modifier.semantics { heading() }, maxLines = 1, softWrap = false, autoSize = TitleSize, style = MaterialTheme.typography.headlineLarge.full) },
+                        { if (total > 0) Note(talks(if (query.isBlank() && !onlyStars) total else found?.size ?: 0)) }, m.padding(end = Edge)
                     )
                 }
                 if (!low) {
@@ -114,25 +122,29 @@ fun HistoryScreen(go: (Screen) -> Unit) {
                     BackButton({ go(Screen.Home) })
                     title(Modifier.padding(start = 8.dp))
                 }
-                if (total > 0) Field(query, { query = it }, "Найти в разговорах", Modifier.padding(horizontal = Edge, vertical = 12.dp), onDone = { focus.clearFocus() })
+                if (total > 0) Field(query, { query = it }, tr("Найти в разговорах", "Search chats"), Modifier.padding(horizontal = Edge, vertical = 12.dp), onDone = { focus.clearFocus() })
+                if (stars) Row(Modifier.padding(start = Edge, end = Edge, bottom = 4.dp).selectableGroup(), Arrangement.spacedBy(8.dp)) {
+                    Tab(tr("Все", "All"), !onlyStars) { onlyStars = false }
+                    Tab(tr("Избранное", "Favorites"), onlyStars) { onlyStars = true }
+                }
                 val list = found
                 when {
                     list == null -> {}
                     total == 0 -> Note(
-                        if (app.prefs.keep == Keep.Never) "История выключена. Включить её можно в настройках, раздел «Данные»" else "Здесь появятся твои вопросы и ответы",
+                        if (app.prefs.keep == Keep.Never) tr("История выключена. Включить её можно в настройках, раздел «Данные»", "History is off. You can turn it on in settings, under “Data”") else tr("Здесь появятся твои вопросы и ответы", "Your questions and answers will appear here"),
                         Modifier.padding(horizontal = Edge, vertical = 16.dp)
                     )
-                    list.isEmpty() -> Note("Ничего не нашёл. Попробуй другое слово", Modifier.padding(horizontal = Edge, vertical = 16.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                    list.isEmpty() -> Note(tr("Ничего не нашёл. Попробуй другое слово", "Nothing found. Try another word"), Modifier.padding(horizontal = Edge, vertical = 16.dp).semantics { liveRegion = LiveRegionMode.Polite })
                     else -> LazyColumn(contentPadding = PaddingValues(bottom = crestRoom(Swell) + 24.dp)) {
                         val zone = ZoneId.systemDefault()
                         val today = LocalDate.now(zone)
                         list.groupBy { Instant.ofEpochMilli(it.askedAt).atZone(zone).toLocalDate() }.forEach { (day, talks) ->
                             item(day.toString()) { Text(dayName(day, today), Modifier.padding(start = Edge, end = Edge, top = 16.dp, bottom = 4.dp).semantics { heading() }, MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge.full) }
-                            items(talks, { it.id }) { e -> TalkRow(e, Modifier.animateItem(), { app.ask.remove(e.id, undo) }) { focus.clearFocus(); context.startActivity(AskActivity.talk(context, e.id)) } }
+                            items(talks, { it.id }) { e -> TalkRow(e, Modifier.animateItem(), { app.ask.star(e.id, !e.starred) }, { app.ask.remove(e.id, undo) }) { focus.clearFocus(); context.startActivity(AskActivity.talk(context, e.id)) } }
                         }
-                        if (query.isEmpty()) item("all") {
+                        if (query.isEmpty() && !onlyStars) item("all") {
                             Row(Modifier.padding(start = Edge, end = Edge, top = 24.dp), Arrangement.spacedBy(20.dp)) {
-                                Confirm("Удалить все разговоры", "Да, удалить навсегда", app.ask::removeAll)
+                                Confirm(tr("Удалить все разговоры", "Delete all chats"), if (stars) tr("Да, вместе с избранными", "Yes, favorites too") else tr("Да, удалить навсегда", "Yes, delete forever"), app.ask::removeAll)
                             }
                         }
                     }
@@ -145,8 +157,8 @@ fun HistoryScreen(go: (Screen) -> Unit) {
                         .semantics { liveRegion = LiveRegionMode.Polite },
                     Arrangement.spacedBy(16.dp), Alignment.CenterVertically
                 ) {
-                    Text("Разговор удалён", Modifier.weight(1f), MaterialTheme.colorScheme.onSecondaryContainer)
-                    LinkButton("Вернуть", app.ask::putBack)
+                    Text(tr("Разговор удалён", "Chat deleted"), Modifier.weight(1f), MaterialTheme.colorScheme.onSecondaryContainer)
+                    LinkButton(tr("Вернуть", "Undo"), app.ask::putBack)
                 }
             }
         }
@@ -154,27 +166,34 @@ fun HistoryScreen(go: (Screen) -> Unit) {
 }
 
 @Composable
-private fun TalkRow(e: History.Entry, modifier: Modifier, onRemove: () -> Unit, onOpen: () -> Unit) = Row(
-    modifier.fillMaxWidth().clickable(onClickLabel = "Открыть разговор", role = Role.Button, onClick = onOpen).padding(start = Edge, end = 12.dp, top = 6.dp, bottom = 6.dp),
+private fun Tab(name: String, on: Boolean, onClick: () -> Unit) = Box(
+    Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+        .selectable(on, role = Role.Tab, onClick = onClick).padding(horizontal = 16.dp), Alignment.Center
+) { Text(name, color = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge) }
+
+@Composable
+private fun TalkRow(e: History.Entry, modifier: Modifier, onStar: () -> Unit, onRemove: () -> Unit, onOpen: () -> Unit) = Row(
+    modifier.fillMaxWidth().clickable(onClickLabel = tr("Открыть разговор", "Open chat"), role = Role.Button, onClick = onOpen).padding(start = Edge, end = 12.dp, top = 6.dp, bottom = 6.dp),
     verticalAlignment = Alignment.CenterVertically
 ) {
     val c = MaterialTheme.colorScheme
     e.photos.firstOrNull()?.let {
-        AsyncImage(File(it), "Твоё фото", Modifier.padding(end = 14.dp).size(48.dp).clip(RoundedCornerShape(12.dp)).background(c.surfaceContainerHigh), contentScale = ContentScale.Crop)
+        AsyncImage(File(it), tr("Твоё фото", "Your photo"), Modifier.padding(end = 14.dp).size(48.dp).clip(RoundedCornerShape(12.dp)).background(c.surfaceContainerHigh), contentScale = ContentScale.Crop)
     }
     Column(Modifier.weight(1f)) {
         Text(e.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge.full)
         Text(e.answer, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium.full)
     }
-    Box(Modifier.padding(start = 4.dp).size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onRemove), Alignment.Center) {
-        Icon(painterResource(R.drawable.ic_close), "Удалить разговор: ${e.title}", Modifier.size(20.dp), tint = c.onSurfaceVariant)
+    StarIcon(e.starred, ": ${e.title}", onStar)
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onRemove), Alignment.Center) {
+        Icon(painterResource(R.drawable.ic_close), tr("Удалить разговор: ${e.title}", "Delete chat: ${e.title}"), Modifier.size(20.dp), tint = c.onSurfaceVariant)
     }
 }
 
 private const val UNDO_MS = 6_000L
 
 private fun dayName(day: LocalDate, today: LocalDate): String = when (day) {
-    today -> "Сегодня"
-    today.minusDays(1) -> "Вчера"
-    else -> day.format(DateTimeFormatter.ofPattern(if (day.year == today.year) "d MMMM" else "d MMMM yyyy", Locale("ru")))
+    today -> tr("Сегодня", "Today")
+    today.minusDays(1) -> tr("Вчера", "Yesterday")
+    else -> day.format(DateTimeFormatter.ofPattern(if (day.year == today.year) "d MMMM" else "d MMMM yyyy", Lang.locale))
 }

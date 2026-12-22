@@ -1,5 +1,10 @@
+<!-- Только то, что показывает сам телефон. Остальной текст стоит в коде парами, см. Lang.kt. -->
 <resources>
-    <string name="app_name">Nortex Ask</string>
-    <string name="tile_label">Спросить</string>
-    <string name="ask_about_text">Спросить Nortex Ask</string>
+    <string name="app_name" translatable="false">Nortex Ask</string>
+    <string name="tile_label">Ask</string>
+    <string name="ask_about_text">Ask Nortex Ask</string>
+    <string name="widget_prompt">Ask</string>
+    <string name="widget_photo">Ask about a photo</string>
+    <string name="widget_voice">Ask by voice</string>
+    <string name="widget_about">Ask by voice, text or photo</string>
 </resources>

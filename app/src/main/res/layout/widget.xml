@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строка на рабочем столе: слово открывает клавиатуру, камера снимает, круг слушает. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:id="@android:id/background"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:layout_gravity="center"
+        android:background="@drawable/widget_bar"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingEnd="8dp"
+        android:paddingStart="0dp">
+
+        <TextView
+            android:id="@+id/type"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:paddingEnd="4dp"
+            android:paddingStart="22dp"
+            android:text="@string/widget_prompt"
+            android:textColor="@color/widget_text"
+            android:textSize="16sp" />
+
+        <ImageView
+            android:id="@+id/photo"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/widget_photo"
+            android:scaleType="center"
+            android:src="@drawable/ic_camera"
+            android:tint="@color/widget_text" />
+
+        <ImageView
+            android:id="@+id/voice"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/widget_disc"
+            android:contentDescription="@string/widget_voice"
+            android:scaleType="center"
+            android:src="@drawable/ic_mic"
+            android:tint="@color/widget_on_accent" />
+    </LinearLayout>
+</FrameLayout>

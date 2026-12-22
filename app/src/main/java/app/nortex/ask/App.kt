@@ -1,8 +1,12 @@
 package app.nortex.ask
 
 import android.app.Application
+import android.app.LocaleManager
 import android.app.UiModeManager
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Build
+import android.os.LocaleList
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -52,6 +56,8 @@ class App : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
+        prefs.migrate()
+        speak()
         report.watch()
         thread { AskViewModel.tidy(this) }
         edge.sync()
@@ -69,6 +75,24 @@ class App : Application(), SingletonImageLoader.Factory {
         )
     }
 
+    /** Язык интерфейса по настройке и языкам телефона. */
+    fun speak(tongue: Tongue = prefs.tongue) {
+        if (prefs.tongue != tongue) prefs.tongue = tongue
+        val own = if (Build.VERSION.SDK_INT >= 33) getSystemService(LocaleManager::class.java) else null
+        val phone = own?.systemLocales ?: Resources.getSystem().configuration.locales
+        Lang.pick(tongue, (0 until phone.size()).map { phone[it].language })
+        // Надписи, которые показывает сам телефон: кнопка в шторке, меню выделенного текста. До Android 13 они на языке телефона.
+        val wanted = if (tongue == Tongue.System) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(if (Lang.en) "en" else "ru")
+        if (own != null && own.applicationLocales != wanted) own.applicationLocales = wanted
+        AskWidget.refresh(this)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Язык телефона сменили, пока приложение работало.
+        if (prefs.tongue == Tongue.System) speak()
+    }
+
     /** Картинки из ответов, которые телефон запомнил, чтобы не качать заново. */
     fun forgetPictures() {
         val images = SingletonImageLoader.get(this)
@@ -84,6 +108,7 @@ class App : Application(), SingletonImageLoader.Factory {
         prefs.clear()
         edge.sync()
         applyLook(Look.System)
+        speak(Tongue.System)
         spent.clear()
         groqSpent.clear()
         updates.forget()

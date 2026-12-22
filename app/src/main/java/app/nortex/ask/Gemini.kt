@@ -31,7 +31,7 @@ class ApiError(val code: String, message: String, val http: Int = 0) : Exception
 
 /** Ключ верный, но Google хочет убедиться, что его завёл человек. */
 const val VERIFY = "verification_required"
-const val VERIFY_HELP = "Google просит подтвердить твой проект телефоном. Открой aistudio.google.com/projects, нажми Verify project и повтори."
+val VERIFY_HELP get() = tr("Google просит подтвердить твой проект телефоном. Открой aistudio.google.com/projects, нажми Verify project и повтори.", "Google wants you to verify your project by phone. Open aistudio.google.com/projects, tap Verify project and try again.")
 
 val Exception.trouble: Trouble
     get() = when (this) {
@@ -54,7 +54,7 @@ val Exception.trouble: Trouble
 
 /** Причина одной строкой: видна мелко под сообщением и в замере. */
 fun Exception.short(): String = when (this) {
-    is ApiError -> if (code == "cut") "ответ оборвался" else if (code == "timeout") "молчит" else if (code == "empty") "пустой ответ" else listOfNotNull(http.takeIf { it > 0 && !code.startsWith("http_") }?.toString(), code).joinToString(" ")
+    is ApiError -> if (code == "cut") tr("ответ оборвался", "answer broke off") else if (code == "timeout") tr("молчит", "no reply") else if (code == "empty") tr("пустой ответ", "empty answer") else listOfNotNull(http.takeIf { it > 0 && !code.startsWith("http_") }?.toString(), code).joinToString(" ")
     else -> listOfNotNull(javaClass.simpleName, message?.take(80)).joinToString(": ")
 }
 

@@ -1,0 +1,8 @@
+<resources>
+    <string name="tile_label">Спросить</string>
+    <string name="ask_about_text">Спросить Nortex Ask</string>
+    <string name="widget_prompt">Спросить</string>
+    <string name="widget_photo">Вопрос по фото</string>
+    <string name="widget_voice">Спросить голосом</string>
+    <string name="widget_about">Спросить голосом, текстом или по фото</string>
+</resources>

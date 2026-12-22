@@ -11,5 +11,5 @@ private val DASH = Regex("^(\\s*)[-*]\\s+")
 /** То, что уходит в «Поделиться»: вопрос, ответ и адреса, на которые он ссылается. */
 fun shareText(t: Turn): String = buildString {
     append(t.question).append("\n\n").append(plainAnswer(t.text))
-    if (t.sources.isNotEmpty()) append("\n\nИсточники:\n").append(t.sources.values.sortedBy { it.n }.joinToString("\n") { it.url })
+    if (t.sources.isNotEmpty()) append(tr("\n\nИсточники:\n", "\n\nSources:\n")).append(t.sources.values.sortedBy { it.n }.joinToString("\n") { it.url })
 }

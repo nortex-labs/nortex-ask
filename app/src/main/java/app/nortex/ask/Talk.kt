@@ -1,6 +1,9 @@
 package app.nortex.ask
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -42,15 +45,19 @@ data class Turn(
 )
 
 /** «Короче» и «Подробнее» под ответом. [hint] видит только нейросеть. */
-enum class Wish(val label: String, val hint: String) {
+enum class Wish(private val ru: String, private val en: String, val hint: String) {
     Shorter(
-        "Короче", "Дай свой прошлый ответ короче: только главное, одно-два предложения, без списков и разбора. " +
+        "Короче", "Shorter", "Дай свой прошлый ответ короче: только главное, одно-два предложения, без списков и разбора. " +
             "Инструменты не вызывай, всё нужное уже есть в разговоре."
     ),
     Longer(
-        "Подробнее", "Раскрой свой прошлый ответ подробнее: добавь причины, детали и примеры, которых в нём не было, а сказанное не повторяй. " +
+        "Подробнее", "More detail", "Раскрой свой прошлый ответ подробнее: добавь причины, детали и примеры, которых в нём не было, а сказанное не повторяй. " +
             "Это важнее длины из настроек. Не хватает фактов: поищи."
-    ),
+    );
+
+    val label get() = tr(ru, en)
+    /** Язык приложения могли сменить уже после вопроса. */
+    fun asked(question: String) = question == ru || question == en
 }
 
 /** Один разговор. Живёт дольше карточки и лежит в [History]: MIUI любит закрывать приложения. */
@@ -66,11 +73,14 @@ class Talk(val id: String = UUID.randomUUID().toString()) {
     /** Когда задан последний вопрос. Просмотр из истории это время не меняет. */
     var askedAt = 0L
 
+    /** В избранном: сам не удаляется, сколько бы ни хранилась история. */
+    var starred by mutableStateOf(false)
+
     /** Есть что продолжать: ответ получен или ещё идёт. */
     val started get() = turns.any { it.text.isNotEmpty() || !it.done }
 
     /** О чём разговор в конце: «Короче» и «Подробнее» сами ничего не говорят. */
-    val topic get() = (turns.lastOrNull { t -> Wish.entries.none { it.label == t.question } } ?: turns.last()).let { topic(it.question, it.quote) }
+    val topic get() = (turns.lastOrNull { t -> Wish.entries.none { it.asked(t.question) } } ?: turns.last()).let { topic(it.question, it.quote) }
 
     /** Последнее фото разговора, начиная с реплики [from]. */
     fun photo(from: Int = 0): String? = turns.drop(from).lastOrNull { it.photo != null }?.photo
@@ -89,7 +99,7 @@ class Talk(val id: String = UUID.randomUUID().toString()) {
     }
 
     fun toJson(closedAt: Long): JSONObject = JSONObject()
-        .put("id", id).put("askedAt", askedAt).put("closedAt", closedAt).put("lastId", lastId)
+        .put("id", id).put("askedAt", askedAt).put("closedAt", closedAt).put("lastId", lastId).put("starred", starred)
         .put("known", turns.take(known).count { it.done && it.text.isNotEmpty() })
         .put("sources", JSONArray(book.list().map { JSONObject().put("title", it.title).put("url", it.url) }))
         .put("turns", JSONArray(turns.filter { it.done && it.text.isNotEmpty() }.map { t ->
@@ -111,6 +121,7 @@ class Talk(val id: String = UUID.randomUUID().toString()) {
             askedAt = j.optLong("askedAt")
             lastId = j.optString("lastId").ifEmpty { null }
             known = j.optInt("known")
+            starred = j.optBoolean("starred")
             j.optJSONArray("sources").objects().forEach { book.add(it.optString("title"), it.optString("url")) }
             j.optJSONArray("turns").objects().forEach { t ->
                 val cited = t.optJSONArray("cited")

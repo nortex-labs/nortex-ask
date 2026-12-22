@@ -12,7 +12,7 @@ const val DAY_MS = 24 * 3_600_000L
 /** Разговоры на диске, по файлу на каждый. От Android не зависит, поэтому проверяется тестами. */
 class History(private val dir: File) {
     /** То, что нужно списку и поиску. */
-    class Entry(val id: String, val askedAt: Long, val closedAt: Long, val title: String, val answer: String, val photos: List<String>, private val all: String) {
+    class Entry(val id: String, val askedAt: Long, val closedAt: Long, val title: String, val answer: String, val photos: List<String>, val starred: Boolean, private val all: String) {
         /** Все слова запроса есть в вопросах или ответах, порядок не важен. */
         fun has(words: List<String>) = words.all { it in all }
     }
@@ -38,7 +38,7 @@ class History(private val dir: File) {
         val closed = j.optLong("closedAt")
         return Entry(
             j.optString("id"), j.optLong("askedAt").takeIf { it > 0 } ?: closed, closed, Talk.topic(said.first().first, turns.first().optString("quote")),
-            plainAnswer(said.first().second).replace('\n', ' ').take(160), turns.mapNotNull { it.optString("photo").ifEmpty { null } },
+            plainAnswer(said.first().second).replace('\n', ' ').take(160), turns.mapNotNull { it.optString("photo").ifEmpty { null } }, j.optBoolean("starred"),
             fold(said.joinToString("\n") { (q, a) -> "$q\n${plainAnswer(a)}" } + turns.joinToString("") { "\n" + it.optString("quote") })
         )
     }
@@ -98,6 +98,14 @@ class History(private val dir: File) {
         return entries().filter { it.has(words) }
     }
 
+    /** В избранное и обратно. Разговор на диске, остальное в нём не меняется. */
+    fun star(id: String, on: Boolean) {
+        synchronized(this) {
+            if (!ID.matches(id)) return
+            save((read(file(id)) ?: return).put("starred", on))
+        }
+    }
+
     /** Удаляет один разговор и отдаёт его: пару секунд человек ещё может передумать. */
     fun delete(id: String): JSONObject? {
         val json = synchronized(this) {
@@ -131,7 +139,7 @@ class History(private val dir: File) {
     fun wouldGo(now: Long, keep: Keep) = tooOld(entries(), now, keep).size
 
     private fun tooOld(all: List<Entry>, now: Long, keep: Keep) =
-        all.filterIndexed { i, e -> i >= MAX || now - (if (keep == Keep.Never) e.closedAt else e.askedAt) > keep.ms }
+        all.filterIndexed { i, e -> !e.starred && (i >= MAX || now - (if (keep == Keep.Never) e.closedAt else e.askedAt) > keep.ms) }
 
     fun forget() {
         synchronized(this) {

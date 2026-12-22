@@ -118,7 +118,7 @@ class Updates(private val app: App) {
                 throw e
             } catch (e: Exception) {
                 state = if (before == State.Checking) State.Idle else before
-                if (!silently) problem = if (e is IOException) "Нет связи с GitHub. Проверь интернет" else "GitHub сейчас не отвечает. Попробуй позже"
+                if (!silently) problem = if (e is IOException) tr("Нет связи с GitHub. Проверь интернет", "Can't reach GitHub. Check your internet") else tr("GitHub сейчас не отвечает. Попробуй позже", "GitHub isn't responding. Try later")
             }
         }
     }
@@ -168,8 +168,8 @@ class Updates(private val app: App) {
                 currentCoroutineContext().ensureActive() // Отменили, и чтение оборвалось: это не сбой.
                 problem = when (e) {
                     is Bad -> e.message
-                    is IOException -> "Не скачалось: пропала связь. Попробуй ещё раз"
-                    else -> "Не скачалось. Попробуй позже"
+                    is IOException -> tr("Не скачалось: пропала связь. Попробуй ещё раз", "Download failed: connection lost. Try again")
+                    else -> tr("Не скачалось. Попробуй позже", "Download failed. Try later")
                 }
             }
         }
@@ -184,8 +184,8 @@ class Updates(private val app: App) {
     private suspend fun fetch(r: Release, onPart: (Float) -> Unit): File {
         val from = url(r.url)
         // Сравниваем уже разобранный адрес: «/../» в нём ничего не подменит.
-        if (!from.toString().startsWith(Endpoints.releases)) throw Bad("Файл лежит не на странице Nortex Ask, скачивать его не стал")
-        if (r.sha256.isEmpty()) throw Bad("Проверить этот файл не получится, поэтому скачивать не стал. Попробуй позже")
+        if (!from.toString().startsWith(Endpoints.releases)) throw Bad(tr("Файл лежит не на странице Nortex Ask, скачивать его не стал", "The file isn't on the Nortex Ask page, so I didn't download it"))
+        if (r.sha256.isEmpty()) throw Bad(tr("Проверить этот файл не получится, поэтому скачивать не стал. Попробуй позже", "This file can't be verified, so I didn't download it. Try later"))
         dir.deleteRecursively()
         dir.mkdirs()
         val f = file(r)
@@ -194,7 +194,7 @@ class Updates(private val app: App) {
             call.execute().use { a ->
                 if (!a.isSuccessful) throw ApiError("http_${a.code}", "", a.code)
                 val total = a.body.contentLength().takeIf { it > 0 } ?: r.size
-                if (total > MAX_SIZE) throw Bad("Файл подозрительно большой, скачивать его не стал")
+                if (total > MAX_SIZE) throw Bad(tr("Файл подозрительно большой, скачивать его не стал", "The file is suspiciously large, so I didn't download it"))
                 a.body.byteStream().use { source ->
                     f.outputStream().use { to ->
                         val buf = ByteArray(64 * 1024)
@@ -206,7 +206,7 @@ class Updates(private val app: App) {
                             if (n < 0) break
                             to.write(buf, 0, n)
                             got += n
-                            if (got > MAX_SIZE) throw Bad("Файл подозрительно большой, скачивать его не стал")
+                            if (got > MAX_SIZE) throw Bad(tr("Файл подозрительно большой, скачивать его не стал", "The file is suspiciously large, so I didn't download it"))
                             val part = if (total > 0) (got.toFloat() / total).coerceAtMost(1f) else 0f
                             if (part - told >= 0.02f) { told = part; onPart(part) }
                         }
@@ -223,13 +223,13 @@ class Updates(private val app: App) {
 
     /** Сумма, имя приложения, номер версии и подпись. Подпись потом ещё раз проверит сам Android. */
     private fun verify(f: File, r: Release) {
-        if (sha256(f) != r.sha256) throw Bad("Файл скачался с ошибкой, удалил его. Попробуй ещё раз")
+        if (sha256(f) != r.sha256) throw Bad(tr("Файл скачался с ошибкой, удалил его. Попробуй ещё раз", "The file was damaged in transit and removed. Try again"))
         val pm = app.packageManager
-        val theirs = signed(pm) { pm.getPackageArchiveInfo(f.path, it) } ?: throw Bad("Файл испорчен, удалил его")
-        val ours = signed(pm) { pm.getPackageInfo(app.packageName, it) } ?: throw Bad("Не смог проверить подпись. Скачай новую версию со страницы на GitHub")
-        if (theirs.first.packageName != app.packageName) throw Bad("Это не Nortex Ask, удалил файл")
-        if (theirs.second != ours.second) throw Bad("Файл подписан не автором Nortex Ask. Ставить его нельзя, удалил")
-        if (theirs.first.code <= ours.first.code) throw Bad("Файл не новее установленной версии, удалил его")
+        val theirs = signed(pm) { pm.getPackageArchiveInfo(f.path, it) } ?: throw Bad(tr("Файл испорчен, удалил его", "The file is damaged and was removed"))
+        val ours = signed(pm) { pm.getPackageInfo(app.packageName, it) } ?: throw Bad(tr("Не смог проверить подпись. Скачай новую версию со страницы на GitHub", "Couldn't check the signature. Download the new version from GitHub"))
+        if (theirs.first.packageName != app.packageName) throw Bad(tr("Это не Nortex Ask, удалил файл", "This isn't Nortex Ask, the file was removed"))
+        if (theirs.second != ours.second) throw Bad(tr("Файл подписан не автором Nortex Ask. Ставить его нельзя, удалил", "The file isn't signed by the author of Nortex Ask. It's unsafe and was removed"))
+        if (theirs.first.code <= ours.first.code) throw Bad(tr("Файл не новее установленной версии, удалил его", "The file isn't newer than the installed version and was removed"))
     }
 
     private val PackageInfo.code: Long
@@ -271,7 +271,7 @@ class Updates(private val app: App) {
 
     private fun open(i: Intent) {
         runCatching { app.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { problem = "Телефон не открыл установку. Скачай новую версию со страницы на GitHub" }
+            .onFailure { problem = tr("Телефон не открыл установку. Скачай новую версию со страницы на GitHub", "The phone didn't open the installer. Download the new version from GitHub") }
     }
 
     /** «Очистить всё». */

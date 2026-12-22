@@ -29,7 +29,7 @@ object Money {
     }
 
     fun name(code: String): String =
-        runCatching { Currency.getInstance(code).getDisplayName(Locale("ru")) }.getOrDefault(code)
+        runCatching { Currency.getInstance(code).getDisplayName(Lang.locale) }.getOrDefault(code)
 
     private const val NUMBER = """(?>\d{1,3}(?:[ \u00A0\u202F,.']\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d+(?:[.,]\d{1,2})?(?!\d))"""
     private const val BIG = """(?!\s*(?:trillion|billion|million|thousand|tn|bn|mln|трлн|млн|млрд|триллион|миллион|миллиард|тыс|[kmbt](?![a-z])))"""
@@ -67,7 +67,7 @@ object Money {
     /** Пересчёт приблизительный, поэтому лишние цифры не показываем. */
     fun round(v: Double): String {
         val step = when { v >= 10_000 -> 100; v >= 1_000 -> 10; else -> 1 }
-        return if (v < 100) String.format(Locale("ru"), "%.1f", v).removeSuffix(",0")
+        return if (v < 100) String.format(Lang.locale, "%.1f", v).removeSuffix(",0").removeSuffix(".0")
         else String.format(Locale.ROOT, "%,d", (v / step).roundToLong() * step).replace(',', '\u00A0')
     }
 
