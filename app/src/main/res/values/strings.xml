@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Nortex Ask</string>
+    <string name="tile_label">Спросить</string>
+    <string name="ask_about_text">Спросить Nortex Ask</string>
+</resources>

@@ -1,0 +1,12 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+keystore/
+*.apk
+.idea/
+sounds/
+# Звук из ElevenLabs нельзя раздавать отдельным файлом, см. licenses/README.md
+app/src/main/assets/*.wav
+*.jks
+*.keystore
