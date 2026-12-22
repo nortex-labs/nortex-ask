@@ -20,7 +20,8 @@
 //   GTA, погода, капибара, PlayStation, самка — обычные ответы
 // Длину ответа, фото и поиск берёт из инструкции в запросе, то есть из настроек приложения.
 // Обновление: UPDATE=новая (по умолчанию), та же, битая, чужая, безсуммы, старая, нет. APK=файл: что отдавать. Меняется на ходу: /update?новая
-// Снимки для README: DEMO=папка с a.jpg и b.jpg (фото из общественного достояния) и photos.json с авторами по порядку
+// Снимки для README: DEMO=папка с a.jpg и b.jpg (фото из общественного достояния) и photos.json с авторами по порядку.
+//   С ними «Реши» и «Solve it» решают задачу про гипотенузу, а на английский вопрос ответ английский
 // Журнал: по строке на запрос в консоли и на /log, запросы целиком на /log?full
 import http from 'node:http';
 import { deflateSync, crc32 } from 'node:zlib';
@@ -35,6 +36,8 @@ const NOTES = '## Новое\n- История разговоров с поис�
 const seen = {};
 /** Разговоры, в которых сервер видел фото. */
 const withPhoto = new Set();
+/** Разговоры на английском. */
+const english = new Set();
 const jpegSize = b => { for (let i = 2; i < b.length;) { const m = b[i + 1], l = b.readUInt16BE(i + 2); if (m >= 0xc0 && m <= 0xc3) return `${b.readUInt16BE(i + 7)}×${b.readUInt16BE(i + 5)}`; i += 2 + l; } };
 /** Одна строка о том, что пришло. */
 const note = line => { log.push({ at: new Date().toISOString().slice(11, 23), ...line }); console.log(JSON.stringify(line)); };
@@ -49,6 +52,12 @@ const TEXT = {
   list: 'Собери вещи за вечер, а документы проверь отдельно.\n\n## Что взять\n- Документы\n  - паспорт и его копия, лучше ещё и фотография в телефоне на случай, если бумаги потеряются\n  - билеты\n    - туда\n    - обратно\n- Аптечка\n\n  Лекарства от простуды и пластырь, остальное продаётся на месте.\n- Зарядка\n\n## По порядку\n1. Проверь срок паспорта\n   - нужен запас в полгода\n2. Купи билеты\n3. Забронируй жильё\n4. Оформи страховку\n5. Предупреди банк\n6. Скачай карты\n7. Собери чемодан\n8. Полей цветы\n9. Отдай ключи соседям\n10. Проверь погоду и возьми одежду, которая подходит, а ещё одну тёплую вещь на всякий случай\n11. Закажи такси\n12. Выключи свет\n\n---\n\nВыезжай за три часа до вылета.',
   mug: 'Это эмалированная кружка с синей волной, объём около 400 мл.\n\nТакие берут в походы: **не бьётся** и греется прямо на огне. В микроволновку её ставить нельзя.',
   demoPhoto: 'Это капибары, самые крупные грызуны в мире.\n\nОтдыхают на берегу: у воды им безопаснее, при опасности они **сразу ныряют**. Взрослая весит 35–66 кг.',
+  demoTask: 'Гипотенуза равна 10 см.\n\nПо теореме Пифагора квадрат гипотенузы равен сумме квадратов катетов.\n\n- 6² + 8² = 36 + 64 = 100\n- √100 = **10 см**',
+  capyEn: 'The capybara is the largest rodent in the world. It looks like a huge guinea pig with no tail [1].\n\nIt lives in South America, almost always **near water**.\n\n## Looks\n- Up to 135 cm long and 60 cm tall\n- Usually weighs 35–66 kg [1]\n- Coarse, reddish-brown fur\n- Slightly webbed toes\n\n## Character\nCalm and social, lives in groups of 10–20. Gets along with birds and monkeys.',
+  demoPhotoEn: 'These are capybaras, the largest rodents in the world.\n\nThey are resting on the bank. Water keeps them safe: when in danger they **dive right in**. An adult weighs 35–66 kg.',
+  demoTaskEn: 'The hypotenuse is 10 cm.\n\nBy the Pythagorean theorem, its square equals the sum of the squares of the legs.\n\n- 6² + 8² = 36 + 64 = 100\n- √100 = **10 cm**',
+  weatherEn: 'Rain tomorrow in Chisinau, up to 11 degrees. Take an umbrella [1].',
+  calcEn: '17% of 2400 is 408.',
   mugText: 'На кружке написано: «Доброе утро, море».\n\nНиже мелко: «Мыть вручную».',
   mugPrice: 'Такая кружка стоит около 180 MDL [1].',
   groq: 'Небо синее из-за рассеяния света: короткие синие волны воздух разбрасывает сильнее красных.\n\nЭто ответила **запасная** нейросеть.',
@@ -115,7 +124,7 @@ http.createServer(async (req, res) => {
   if (demo && url.pathname.startsWith('/photos/')) return json({ results: authors.map((creator, i) => ({ width: 960, title: 'Капибара', thumbnail: `http://10.0.2.2:8787/img/${i + 1}`, foreign_landing_url: 'https://www.example.com', creator, license: 'pdm', license_version: '1.0' })) });
   if (url.pathname.startsWith('/img/')) { const i = Number(url.pathname.slice(5)); return i === 2 ? res.writeHead(403).end() : res.writeHead(200, { 'content-type': 'image/png' }).end(png(i)); }
   if (url.pathname.startsWith('/geo/')) {
-    const name = url.searchParams.get('name') ?? '';
+    const typed = url.searchParams.get('name') ?? '', name = demo && /^chisinau$/i.test(typed) && url.searchParams.get('language') === 'ru' ? 'Кишинёв' : typed;
     if (/ъъ/.test(name)) return json({});
     const uk = /киев|одесс|львов/i.test(name);
     return json({ results: [{ name, latitude: 47, longitude: 28.8, country: uk ? 'Украина' : 'Молдова', country_code: uk ? 'UA' : 'MD' }] });
@@ -217,6 +226,9 @@ http.createServer(async (req, res) => {
   const id = `v1_${++n}`;
   const sees = /"type":"image"/.test(input), remembers = withPhoto.has(body.previous_interaction_id);
   if (sees || remembers) withPhoto.add(id);
+  const asked = JSON.stringify(body.input?.filter?.(i => i.type !== 'function_result') ?? '');
+  const en = demo && (english.has(body.previous_interaction_id) || /capybara|animals|solve it|weather|percent/i.test(asked) && !/[а-я]/i.test(body.input?.at(-1)?.content?.find?.(c => c.type === 'text')?.text ?? ''));
+  if (en) english.add(id);
   const send = sse(res);
   send({ interaction: { id, status: 'in_progress' }, event_type: 'interaction.created' });
   if (/обрыв/.test(input) && !second) { await text(send, TEXT.whole, 0.4); return res.end(); }
@@ -228,22 +240,23 @@ http.createServer(async (req, res) => {
   else if (/список/.test(input)) await text(send, fit(TEXT.list, w.length));
   else if (sees || remembers) {
     await wait(500);
-    if (demo) await text(send, TEXT.demoPhoto);
+    if (demo) await text(send, /Реши|Solve it/.test(input) ? en ? TEXT.demoTaskEn : TEXT.demoTask : en ? TEXT.demoPhotoEn : TEXT.demoPhoto);
     else if (/function_result/.test(input)) await text(send, TEXT.mugPrice);
     else if (/сколько стоит/i.test(input)) call(send, 0, 'web_search', { query: 'эмалированная кружка с синей волной цена' });
     else await text(send, /перевед/i.test(input) ? TEXT.mugText : sees ? TEXT.mug : TEXT.mugMore);
   }
+  else if (en && /function_result/.test(input)) await text(send, /call_weather/.test(input) ? TEXT.weatherEn : TEXT.capyEn);
   else if (/function_result/.test(input)) await text(send, /call_weather/.test(input) ? TEXT.weather : /call_wikipedia/.test(input) ? 'Высота Эвереста 8848,86 метра [1].' : fit(TEXT.capy, w.length, TEXT.long));
   else if (/вики/i.test(input)) { await wait(300); call(send, 0, 'wikipedia', { query: 'Эверест', lang: 'ru' }); }
-  else if (/погод/i.test(input)) { await wait(300); call(send, 0, 'weather', { place: 'Кишинёв' }); }
+  else if (/погод/i.test(input) || en && /weather/i.test(input)) { await wait(300); call(send, 0, 'weather', { place: 'Кишинёв' }); }
   // Уточнение при «всегда»: искать должна сама модель.
   else if (w.search === 'всегда' && w.found === 'не искали' && w.tools.includes('web_search')) { await wait(300); call(send, 0, 'web_search', { query: 'Капибара, полный запрос из разговора' }); }
-  else if (/капибар/i.test(input)) {
+  else if (/капибар/i.test(input) || en && /capybara/i.test(input)) {
     await wait(300);
     const search = w.tools.includes('web_search') && w.found === 'не искали', photos = w.tools.includes('show_images');
-    const en = 'capybara' + (/поздно/.test(input) ? ' late' : /пусто/.test(input) ? ' none' : '');
+    const find = 'capybara' + (/поздно/.test(input) ? ' late' : /пусто/.test(input) ? ' none' : '');
     if (search) call(send, 0, 'web_search', { query: 'Как выглядит капибара' });
-    if (photos) call(send, 1, 'show_images', { query: 'Капибара', query_en: en });
+    if (photos) call(send, 1, 'show_images', { query: 'Капибара', query_en: find });
     if (!search && !photos) await text(send, /покажи/i.test(input) ? TEXT.noPhoto : fit(TEXT.capy, w.length, TEXT.long));
   }
   else if (/PlayStation/i.test(input)) {
@@ -252,7 +265,7 @@ http.createServer(async (req, res) => {
   }
   else if (/GTA/i.test(input)) await text(send, fit(TEXT.gta, w.length));
   else if (/самк/i.test(input)) await text(send, TEXT.short);
-  else await text(send, TEXT.calc);
+  else await text(send, en ? TEXT.calcEn : TEXT.calc);
   send({ interaction: { id, status: 'completed' }, event_type: 'interaction.completed' });
   send('[DONE]'); res.end();
 }).listen(8787, '127.0.0.1', () => console.log('mock on 8787'));

@@ -15,7 +15,7 @@
 
 <p align="center"><a href="README.md">Русский</a> · <b>English</b></p>
 
-<p align="center"><img src="docs/images/hero.png" width="900" alt="Edge wave, an answer with photos, and the home screen in dark theme"></p>
+<p align="center"><img src="docs/images/hero.en.png" width="900" alt="A problem circled on screen, an answer with photos, and the home screen in dark theme"></p>
 
 > [!NOTE]
 > The interface is in English and Russian. You can speak English, Russian, Romanian or Ukrainian.
@@ -38,7 +38,7 @@ The app checks for new versions and updates itself without losing your settings.
 - **Phone commands.** Open an app, change the volume or set a timer, without AI.
 - **A backup model** finishes the answer when the first one is overloaded or the connection drops.
 
-<p align="center"><img src="docs/images/features.png" width="900" alt="A question about a photo, launcher shortcuts and settings"></p>
+<p align="center"><img src="docs/images/features.en.png" width="900" alt="The widget and launcher shortcuts, a question about a photo, and settings"></p>
 
 ## Quick start
 
@@ -52,7 +52,11 @@ The app guides you through setup. You bring your own free keys:
 
 Then allow the microphone, add the **Ask** tile to the shade and enter your city.
 
-<p align="center"><img src="docs/images/demo.gif" width="260" alt="A question and its answer over the home screen"></p>
+<p align="center">
+  <img src="docs/images/demo.en.gif" width="260" alt="A question and its answer over the home screen">
+  &nbsp;&nbsp;
+  <img src="docs/images/circle.en.gif" width="260" alt="A problem circled with a finger and its solution on the card">
+</p>
 
 ## Good to know
 
