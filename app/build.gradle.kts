@@ -23,8 +23,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Для проверки обновления: gradlew assembleDebug -PtestCode=900
-        versionCode = (findProperty("testCode") as String?)?.toInt() ?: 12
-        versionName = "1.1.0"
+        versionCode = (findProperty("testCode") as String?)?.toInt() ?: 13
+        versionName = "1.1.1"
         buildConfigField("String", "MOCK_BASE", "\"\"")
     }
 

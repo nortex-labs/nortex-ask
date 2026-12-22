@@ -161,6 +161,8 @@ class AskViewModel(private val app: App) : Speech.Listener {
         // Закрыли и сразу открыли снова: скорее всего, промахнулись. Набранный вопрос и фото возвращаем.
         val slip = !held && (screen != null || now - hiddenAt < SLIP_MS)
         if (!slip) { unsent = ""; shot = null }
+        // Обведённое верно, только пока карточка стоит над тем же экраном: теперь под ней может быть другое приложение.
+        else if (left && shot?.piece != null) shot = null
         typeNow = false
         session++
         hint = null
@@ -303,6 +305,8 @@ class AskViewModel(private val app: App) : Speech.Listener {
     }
 
     private var hiddenAt = 0L
+    /** Карточка уходила с экрана после того, как на нём обвели место. */
+    private var left = false
 
     /** Карточку не видно: микрофон выключаем, начатый ответ дописывается. */
     fun hidden(by: Card) {
@@ -312,6 +316,7 @@ class AskViewModel(private val app: App) : Speech.Listener {
         if (acting?.isActive == true && turns.isEmpty()) by.close()
         silence()
         hiddenAt = System.currentTimeMillis()
+        left = true
         talk.closedAt = hiddenAt
         save()
         scope.launch(Dispatchers.IO) {
@@ -485,6 +490,7 @@ class AskViewModel(private val app: App) : Speech.Listener {
             val s = Shot()
             s.piece = piece
             shot = s
+            left = screen == null // Закрыли, пока кусок вырезался.
             quote = null
             hint = null
             scope.launch { s.ready(runCatching { photos.keep(piece.image) }.getOrNull()) }
