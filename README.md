@@ -13,6 +13,8 @@
   <img src="https://img.shields.io/badge/платформа-Android%208.0%2B-3DDC84" alt="Android 8.0 и новее">
 </p>
 
+<p align="center"><b>Сайт:</b> <a href="https://nortex-labs.github.io/ask/">nortex-labs.github.io/ask</a></p>
+
 <p align="center"><b>Русский</b> · <a href="README.en.md">English</a></p>
 
 <p align="center"><img src="docs/images/hero.png" width="900" alt="Обведённая на экране задача, ответ с фото и главный экран в тёмной теме"></p>
