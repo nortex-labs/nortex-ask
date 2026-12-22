@@ -5,14 +5,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-/** Что предложить под ошибкой. [Spare]: добавить ключ запасной нейросети. */
 /** Подсказка на карточке. [help]: куда пойти, чтобы это исправить. */
 class Hint(val text: String, val help: Help? = null)
 
-/** [Phone]: настройки телефона для этого приложения, [Voice] и [Keys]: разделы наших. */
-enum class Help { Phone, Voice, Keys }
+/** [Phone]: настройки телефона для этого приложения, [Voice], [Keys] и [Call]: разделы наших. */
+enum class Help { Phone, Voice, Keys, Call }
 
-/** Кнопка под ошибкой. [Report]: причина непонятна, кроме «Повторить» предложим о ней сообщить. */
+/** Кнопка под ошибкой. [Spare]: добавить ключ запасной нейросети. [Report]: причина непонятна, кроме «Повторить» предложим о ней сообщить. */
 enum class Fix { None, Settings, Retry, Spare, Update, Report }
 
 data class Turn(

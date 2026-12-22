@@ -404,7 +404,7 @@ class AskViewModel(private val app: App) : Speech.Listener {
         hint = null
     }
 
-    /** Кнопка «Спросить про скопированное». Прячем, только если точно знаем, что текста в буфере нет: некоторые телефоны об этом молчат. */
+    /** Кнопка «Спросить про скопированное»: только если текст скопировали за последние пять минут. */
     var copied by mutableStateOf(false)
         private set
 
@@ -448,6 +448,49 @@ class AskViewModel(private val app: App) : Speech.Listener {
         early = null
         shot = null
     }
+
+    /** Палец обводит место на экране. Вопрос, договорённый за это время, ждёт обведённое в [spoken]. */
+    private var circling = false
+    private var spoken: List<String>? = null
+
+    fun circling() {
+        circling = true
+        spoken = null
+        early?.cancel()
+        early = null
+        hint = null
+        reply = null
+    }
+
+    /** [piece] = null: палец прошёл слишком мало или снимка нет ([failed]). */
+    fun circled(piece: Piece?, failed: Boolean) {
+        circling = false
+        val said = spoken
+        spoken = null
+        if (piece != null) {
+            prefs.circled = true
+            val s = Shot()
+            s.piece = piece
+            shot = s
+            quote = null
+            hint = null
+            scope.launch { s.ready(runCatching { photos.keep(piece.image) }.getOrNull()) }
+        }
+        if (said != null) ask(said.first(), said.drop(1))
+        else if (failed) { silence(); hint = Hint("Телефон не отдал снимок экрана. Проверь в его настройках, раздел «Помощник», что снимок экрана разрешён. Банки и некоторые приложения снимать себя запрещают.") }
+    }
+
+    /** Обводить пытаются, а Nortex Ask не помощник: без этого экран не прочитать. */
+    fun cannotCircle() {
+        hint = Hint(
+            // Сразу после обновления и перезагрузки система подключает помощника не мгновенно.
+            if (app.isAssistant()) "Телефон ещё подключает помощника. Обведи ещё раз через пару секунд. Не помогло: выбери Nortex Ask помощником заново."
+            else "Чтобы обвести место на экране, выбери Nortex Ask помощником по умолчанию.", Help.Call
+        )
+    }
+
+    /** Подсказка про обводку: пока человек не попробовал. */
+    val circleTip get() = AssistantService.ready && !prefs.circled
 
     fun noCamera() { hint = Hint("На телефоне не нашлась камера. Выбери фото из галереи.") }
 
@@ -513,6 +556,7 @@ class AskViewModel(private val app: App) : Speech.Listener {
         val command = if (s == null && about == null) parseCommand(q) else null
         if (command != null) return perform(q, variants, command)
         shot = null
+        s?.piece = null
         quote = null
         question(q, variants, s, about)
     }
@@ -838,7 +882,7 @@ class AskViewModel(private val app: App) : Speech.Listener {
 
     /** Человек замолчал, но пауза ещё не вышла: ищем ответ заранее. Не договорил — выбросим. */
     override fun onQuiet(text: String) {
-        if (early != null || earlyLeft == 0 || text.length < 4) return
+        if (early != null || earlyLeft == 0 || text.length < 4 || circling) return
         // Команду раньше времени не выполняем, только узнаём, какие есть приложения.
         if (shot == null && quote == null) parseCommand(text)?.let { c -> if (c is Command.Open) scope.launch { phone.installed() }; return }
         earlyLeft--
@@ -847,7 +891,8 @@ class AskViewModel(private val app: App) : Speech.Listener {
 
     override fun onFinal(variants: List<String>, how: String) {
         this.how = how
-        ask(variants.first(), variants.drop(1))
+        if (circling) spoken = variants
+        else ask(variants.first(), variants.drop(1))
     }
 
     override fun onFail(message: String, help: Help?) {

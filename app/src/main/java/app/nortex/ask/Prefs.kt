@@ -83,6 +83,9 @@ class Prefs(context: Context) {
     /** Волну не трогают: тускнеет, потом уходит за край. */
     var edgeRests by flag("edge_rests", true)
 
+    /** Человек уже обводил место на экране: подсказка больше не нужна. */
+    var circled by flag("circled", false)
+
     var length by choice("length", Length.Normal)
     var photos by flag("photos", true)
     var search by choice("search", Search.Auto)

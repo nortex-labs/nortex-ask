@@ -22,6 +22,8 @@ import java.io.IOException
 
 /** Фото к вопросу. Уменьшается в фоне: показать и отправить можно, когда [file] готов. */
 class Shot(file: File? = null) {
+    /** Обведено на экране: карточка подсвечивает это место, пока вопрос не задан. */
+    var piece by mutableStateOf<Piece?>(null)
     var file by mutableStateOf(file)
         private set
     private val done = CompletableDeferred<File?>().also { if (file != null) it.complete(file) }
@@ -74,11 +76,20 @@ class Photos(private val context: Context) {
         val flat = if (!upright.hasAlpha()) upright else Bitmap.createBitmap(upright.width, upright.height, Bitmap.Config.ARGB_8888).also {
             Canvas(it).run { drawColor(Color.WHITE); drawBitmap(upright, 0f, 0f, Paint()) }
         }
+        write(flat, 82).also { raw.delete() }
+    }
+
+    /** Обведённый кусок экрана. Сжимаем слабее, чем снимок камеры: буквы на экране мелкие и чёткие. */
+    suspend fun keep(piece: Bitmap): File = withContext(Dispatchers.IO) {
+        val scale = minOf(1f, SIDE.toFloat() / maxOf(piece.width, piece.height))
+        write(if (scale == 1f) piece else Bitmap.createScaledBitmap(piece, (piece.width * scale).toInt().coerceAtLeast(1), (piece.height * scale).toInt().coerceAtLeast(1), true), 92)
+    }
+
+    private fun write(b: Bitmap, quality: Int): File {
         dir.mkdirs()
         val out = File(dir, "${System.currentTimeMillis()}.jpg")
-        out.outputStream().use { flat.compress(Bitmap.CompressFormat.JPEG, 82, it) }
-        raw.delete()
-        out
+        out.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, quality, it) }
+        return out
     }
 
     /** Стирает всё, кроме [keep]. Только что снятое не трогаем: камера могла вернуть его в этот момент. */

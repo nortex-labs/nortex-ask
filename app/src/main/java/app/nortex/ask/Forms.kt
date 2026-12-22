@@ -325,7 +325,7 @@ fun rememberMiui(check: (Context) -> Boolean?, screen: (Context) -> Intent): Acc
     return access
 }
 
-private fun Context.isAssistant(): Boolean =
+fun Context.isAssistant(): Boolean =
     if (Build.VERSION.SDK_INT >= 29) getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
     else Settings.Secure.getString(contentResolver, "assistant")?.startsWith("$packageName/") == true
 

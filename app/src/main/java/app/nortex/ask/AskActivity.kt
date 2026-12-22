@@ -38,6 +38,11 @@ class AskActivity : ComponentActivity(), Card {
         micSoon = !vm.keyboardFirst && !typing
     }
 
+    /** Обвели место на экране. Микрофон успел выключиться, а вопроса ещё нет: слушаем снова. */
+    private fun circled(typing: Boolean) {
+        if (vm.shot != null && vm.phase == Phase.Idle && vm.hint == null && !vm.keyboardFirst && !typing) mic()
+    }
+
     private fun camera() {
         try {
             shoot.launch(vm.photos.target())
@@ -53,7 +58,7 @@ class AskActivity : ComponentActivity(), Card {
         if (state == null) begin(intent) else if (state.getBoolean(TALKING)) vm.restore()
         setContent {
             NortexTheme {
-                AskSheet(vm, onMic = ::mic, onPaste = ::pasted, onCamera = { typing = it; camera() }, onGallery = { typing = it; choose.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, onClose = ::close, onPage = { page ->
+                AskSheet(vm, onMic = ::mic, onPaste = ::pasted, onCircled = ::circled, onCamera = { typing = it; camera() }, onGallery = { typing = it; choose.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, onClose = ::close, onPage = { page ->
                     startActivity(MainActivity.open(this, page))
                     close()
                 })
@@ -103,14 +108,14 @@ class AskActivity : ComponentActivity(), Card {
     }
 
     /**
-     * Есть скопированный текст: предложим спросить про него. Телеграм и заметки Xiaomi своего меню нам не открывают, а копировать дают все.
+     * Текст скопировали только что: предложим спросить про него. Телеграм и заметки Xiaomi своего меню нам не открывают, а копировать дают все.
      * Смотрим только, что за вид у скопированного. Сам текст читаем, когда человек нажал. Без окна впереди Android не показывает и этого.
      */
     override fun onWindowFocusChanged(focused: Boolean) {
         super.onWindowFocusChanged(focused)
         if (!focused) return
         val clip = getSystemService(ClipboardManager::class.java).primaryClipDescription
-        vm.copied(clip == null || clip.hasMimeType("text/*") && clip.label != OWN_CLIP && clip.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) != true)
+        vm.copied(clip != null && clip.hasMimeType("text/*") && clip.label != OWN_CLIP && clip.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) != true && justCopied(clip.timestamp, System.currentTimeMillis()))
     }
 
     private fun pasted() {
@@ -154,11 +159,23 @@ class AskActivity : ComponentActivity(), Card {
     companion object {
         /** Так подписано всё, что копируем мы сами. */
         const val OWN_CLIP = "Nortex Ask"
+        /** Дольше этого скопированное уже забыто, и кнопка только мешает. */
+        private const val COPIED_MS = 5 * 60_000L
+
+        fun justCopied(at: Long, now: Long) = at > 0 && now - at in 0..COPIED_MS
+
         private const val TALKING = "talking"
         private const val TALK = "talk"
         private const val QUICK = "quick"
         const val VOICE = "voice"
         const val PHOTO = "photo"
+
+        /**
+         * Карточка поверх того, что на экране. Без второго флага приложение под ней решит, что человек ушёл:
+         * YouTube и другие плееры сворачивают видео в маленькое окно, и карточка остаётся над рабочим столом.
+         */
+        fun open(context: Context): Intent =
+            Intent(context, AskActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
 
         /** Карточка сразу с микрофоном или с камерой. */
         fun quick(context: Context, how: String): Intent = Intent(context, AskActivity::class.java).putExtra(QUICK, how).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

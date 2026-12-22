@@ -298,7 +298,7 @@ class WaveEdge(private val app: App) {
 
         private fun open() {
             val before = app.ask.session
-            app.startActivity(Intent(app, AskActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            app.startActivity(AskActivity.open(app))
             // MIUI открывает окна из фона только с отдельным разрешением и отказывает молча.
             main.postDelayed({
                 if (app.ask.session == before) {

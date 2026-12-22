@@ -1,0 +1,4 @@
+<resources>
+    <!-- Служба помощника. До Android 12 она заодно подменяла бы распознавание речи во всём телефоне. -->
+    <bool name="assistant">false</bool>
+</resources>

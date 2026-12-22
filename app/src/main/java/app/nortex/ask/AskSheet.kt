@@ -80,6 +80,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -125,6 +126,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -211,7 +213,7 @@ private class Drag(private val scope: CoroutineScope, private val threshold: Flo
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AskSheet(vm: AskViewModel, onMic: () -> Unit, onPaste: () -> Unit, onCamera: (typing: Boolean) -> Unit, onGallery: (typing: Boolean) -> Unit, onClose: () -> Unit, onPage: (Screen) -> Unit) {
+fun AskSheet(vm: AskViewModel, onMic: () -> Unit, onPaste: () -> Unit, onCircled: (typing: Boolean) -> Unit, onCamera: (typing: Boolean) -> Unit, onGallery: (typing: Boolean) -> Unit, onClose: () -> Unit, onPage: (Screen) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(220, easing = FastOutSlowInEasing)) }
@@ -260,21 +262,33 @@ fun AskSheet(vm: AskViewModel, onMic: () -> Unit, onPaste: () -> Unit, onCamera:
         val typing = WindowInsets.isImeVisible
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val limit = maxHeight * 0.9f
+            val ime by rememberUpdatedState(typing)
+            val circle = remember { Circle(vm, scope, view, density.density) { onCircled(draft.text.isNotBlank()) } }
+            // Промах мимо поля не должен стоить набранного вопроса: первое касание только прячет клавиатуру.
+            fun aside() { if (ime && draft.text.isNotBlank()) focusManager.clearFocus() else drag.close() }
+            val dim = { enter.value * (1f - drag.y / drag.height).coerceIn(0f, 1f) }
             Box(
                 Modifier.fillMaxSize()
-                    .graphicsLayer { alpha = enter.value * (1f - drag.y / drag.height).coerceIn(0f, 1f) }
+                    .graphicsLayer { alpha = if (circle.on) 0f else dim() }
                     .background(Color.Black.copy(alpha = 0.45f))
-                    .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Закрыть") {
-                        // Промах мимо поля не должен стоить набранного вопроса: первое касание только прячет клавиатуру.
-                        if (typing && draft.text.isNotBlank()) focusManager.clearFocus() else drag.close()
+            )
+            if (!circle.on) vm.shot?.piece?.let { PieceGlow(it, dim) }
+            CircleDrawing(circle)
+            Box(
+                Modifier.fillMaxSize()
+                    .pointerInput(draft) {
+                        tapOrCircle(
+                            circle, free = { (vm.hasKey && AssistantService.ready).also { if (it && ime) focusManager.clearFocus() } }, ime = { ime }, tap = ::aside,
+                            denied = { if (vm.hasKey && AssistantService.possible) vm.cannotCircle() else aside() }
+                        )
                     }
-                    .semantics { contentDescription = "Закрыть карточку" }
+                    .semantics { contentDescription = "Закрыть карточку"; onClick("Закрыть") { aside(); true } }
             )
             Column(
                 Modifier.align(Alignment.BottomCenter).statusBarsPadding()
                     .widthIn(max = 640.dp).fillMaxWidth()
                     .onSizeChanged { drag.height = it.height.coerceAtLeast(1) }
-                    .graphicsLayer { translationY = (1f - enter.value) * 300f + drag.y; alpha = enter.value }
+                    .graphicsLayer { translationY = (1f - enter.value) * 300f + drag.y; alpha = if (circle.on) 0f else enter.value }
                     .pointerInput(Unit) {
                         awaitEachGesture {
                             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -423,11 +437,16 @@ private fun Conversation(vm: AskViewModel, list: LazyListState, onPage: (Screen)
         if (vm.copied && vm.quote == null && vm.shot == null && vm.turns.isEmpty() && vm.partial.isEmpty())
             item { Chip("Спросить про скопированное", Modifier.padding(horizontal = Side, vertical = 6.dp), onPaste) }
         if (listening || vm.turns.isEmpty() && vm.hint == null && vm.reply == null) item {
+            val tip = vm.circleTip && vm.partial.isEmpty() && vm.turns.isEmpty() && vm.shot == null && vm.quote == null
             Text(
                 vm.partial.ifEmpty { if (vm.held) "Говори и отпусти" else if (listening) "Говори" else if (vm.shot != null) "Спрашивай про фото" else if (vm.quote != null) "Спрашивай про текст" else "Спрашивай" },
                 style = MaterialTheme.typography.headlineSmall,
                 color = if (vm.partial.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = Side, vertical = 8.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = if (tip) 0.dp else 72.dp).padding(horizontal = Side, vertical = 8.dp)
+            )
+            if (tip) Text(
+                "Или обведи пальцем место на экране", Modifier.padding(start = Side, end = Side, bottom = 14.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium
             )
         }
         vm.hint?.let { h ->
@@ -441,7 +460,7 @@ private fun Conversation(vm: AskViewModel, list: LazyListState, onPage: (Screen)
                     Action("Открыть настройки") {
                         if (to == Help.Phone) runCatching {
                             context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        } else onPage(if (to == Help.Voice) Screen.Voice else Screen.Keys)
+                        } else onPage(when (to) { Help.Voice -> Screen.Voice; Help.Call -> Screen.Call; else -> Screen.Keys })
                     }
                 }
             }
@@ -586,8 +605,8 @@ private fun Quoted(text: String, clipped: Boolean, onRemove: () -> Unit, onAsk: 
 
 /** Фото, про которое спрашивают. Пока оно уменьшается, на его месте ровная плашка. */
 @Composable
-private fun Snapshot(file: File?, modifier: Modifier) =
-    AsyncImage(file, "Твоё фото", modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh), contentScale = ContentScale.Crop)
+private fun Snapshot(file: File?, modifier: Modifier, whole: Boolean = false) =
+    AsyncImage(file, "Твоё фото", modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh), contentScale = if (whole) ContentScale.Fit else ContentScale.Crop)
 
 /** Фото приложено, вопроса ещё нет: частые вопросы можно задать одним нажатием. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -596,7 +615,7 @@ private fun Attached(shot: Shot, onRemove: () -> Unit, onAsk: (String) -> Unit) 
     Modifier.padding(horizontal = Side, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically
 ) {
     Box {
-        Snapshot(shot.file, Modifier.size(104.dp).clip(RoundedCornerShape(16.dp)))
+        Snapshot(shot.file, Modifier.size(104.dp).clip(RoundedCornerShape(16.dp)), whole = shot.piece != null)
         Box(Modifier.align(Alignment.TopEnd).size(48.dp).clickable(remember { MutableInteractionSource() }, null, role = Role.Button, onClick = onRemove), contentAlignment = Alignment.Center) {
             Box(Modifier.size(26.dp).background(Color.Black.copy(alpha = 0.6f), CircleShape), contentAlignment = Alignment.Center) {
                 Icon(painterResource(R.drawable.ic_close), "Убрать фото", Modifier.size(16.dp), tint = Color.White)
@@ -604,7 +623,7 @@ private fun Attached(shot: Shot, onRemove: () -> Unit, onAsk: (String) -> Unit) 
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("Что это?", "Переведи", "Сколько стоит?").forEach { q -> Chip(q) { onAsk(q) } }
+        listOf("Что это?", "Реши", "Переведи", "Сколько стоит?").forEach { q -> Chip(q) { onAsk(q) } }
     }
 }
 
