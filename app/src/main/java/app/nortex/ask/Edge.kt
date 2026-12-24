@@ -158,6 +158,8 @@ class WaveEdge(private val app: App) {
         private var fullscreen = false
         private var downX = 0f
         private var downY = 0f
+        /** Палец уже тянет внутрь, а не просто нажал. До этого волна его не замечает. */
+        private var pulled = false
         private var fired = false
         private var over = true
         /** За полоску держатся прямо сейчас. */
@@ -263,17 +265,26 @@ class WaveEdge(private val app: App) {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     over = false
+                    pulled = false
                     fired = false
                     downX = e.rawX
                     downY = e.rawY
-                    wake()
                     swell?.close()
-                    swell = Swell(e.rawY).also { it.begin() }
+                    swell = null
                     invalidate()
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val pull = ((e.rawX - downX) * if (prefs.edgeSide == EdgeSide.Right) -1 else 1).coerceAtLeast(0f)
-                    swell?.follow(pull, e.rawY)
+                    if (!pulled) {
+                        // Нажатие, прокрутка вдоль края, ладонь на краю: спрятанная волна остаётся спрятанной.
+                        if (!pulls(pull / dp, (e.rawY - downY) / dp)) return true
+                        pulled = true
+                        wake()
+                        swell = Swell(e.rawY).also { it.begin() }
+                        invalidate()
+                    }
+                    // Волна растёт с нуля, а не прыгает к пальцу, и к срабатыванию его догоняет.
+                    swell?.follow((pull - START * dp).coerceAtLeast(0f) * FIRE / (FIRE - START), e.rawY)
                     if (over) return true
                     if (!fired && pull > FIRE * dp && pull > abs(e.rawY - downY)) {
                         fired = true
@@ -289,8 +300,9 @@ class WaveEdge(private val app: App) {
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     over = true
                     if (fired) app.ask.release()
-                    wake()
-                    swell?.leave { swell = null; update() }
+                    if (pulled) wake()
+                    // Пока палец лежал на полоске, перемены экрана ждали: без волны под пальцем применяем их сразу.
+                    swell?.leave { swell = null; update() } ?: update()
                 }
             }
             return true
@@ -329,7 +341,8 @@ class WaveEdge(private val app: App) {
             fun follow(pull: Float, y: Float) {
                 // Чем дальше тянешь, тем туже: волна не уходит за палец без конца.
                 depth = REST * dp + MAX * dp * (1 - exp(-pull / (MAX * dp)))
-                center = height / 2f + ((y - startY) * 0.7f).coerceIn(-SPAN * dp / 6, SPAN * dp / 6)
+                // Не height: первое движение приходит раньше, чем окно получит размер.
+                center = SPAN * dp / 2 + ((y - startY) * 0.7f).coerceIn(-SPAN * dp / 6, SPAN * dp / 6)
                 invalidate()
             }
 
@@ -412,10 +425,14 @@ class WaveEdge(private val app: App) {
 
         fun restOf(idle: Long) = if (idle < DIM_MS) Rest.Awake else if (idle < GONE_MS) Rest.Dim else Rest.Gone
 
-        /** Всё в dp: ширина и длина полоски, её вид в покое, сколько тянуть до срабатывания и до отмены. */
+        /** Палец тянет от края, а не нажал и не прокручивает вдоль него. В dp: сколько прошёл внутрь экрана и сколько вдоль края. */
+        fun pulls(inward: Float, along: Float) = inward > START && inward > abs(along)
+
+        /** Всё в dp: ширина и длина полоски, её вид в покое, сколько тянуть до появления волны, до срабатывания и до отмены. */
         private const val TOUCH = 20f
         private const val LENGTH = 112f
         private const val REST = 5f
+        private const val START = 12f
         private const val FIRE = 44f
         private const val BACK = 14f
         /** Самая высокая волна и окно, в котором она рисуется. */

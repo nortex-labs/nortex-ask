@@ -162,4 +162,9 @@ class OptionsTest {
         listOf(0L to "Awake", minute - 1 to "Awake", minute to "Dim", 5 * minute - 1 to "Dim", 5 * minute to "Gone", 600 * minute to "Gone")
             .forEach { (idle, want) -> assertEquals("$idle", want, WaveEdge.restOf(idle).name) }
     }
+
+    @Test fun `волну возвращает только потягивание, а не нажатие`() {
+        listOf(0f to 0f, 5f to 3f, 12f to 0f, 15f to 60f, 15f to -60f).forEach { (inward, along) -> assertFalse("$inward $along", WaveEdge.pulls(inward, along)) }
+        listOf(13f to 0f, 30f to 10f, 30f to -10f).forEach { (inward, along) -> assertTrue("$inward $along", WaveEdge.pulls(inward, along)) }
+    }
 }
